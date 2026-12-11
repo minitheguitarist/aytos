@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aytos · logo adayları</title>
+<style>
+  body { margin: 0; font: 15px/1.5 "Manrope", "Inter", system-ui, sans-serif; color: #1D2742; background: radial-gradient(1200px 700px at 70% 0%, #F7FAFF, #E6EEFB 60%, #DDE7F7); min-height: 100vh; }
+  main { max-width: 1240px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { font-size: 34px; letter-spacing: -.03em; margin: 0 0 4px; }
+  p.lead { color: #5A6684; margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+  .card { background: rgba(255,255,255,.7); border: 1px solid #fff; border-radius: 26px; padding: 18px; box-shadow: 0 14px 34px -18px rgba(60,70,140,.4); display: flex; flex-direction: column; gap: 12px; transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+  .card:hover { transform: translateY(-4px); }
+  .card img.big { width: 100%; aspect-ratio: 1; border-radius: 22%; filter: drop-shadow(0 16px 24px rgba(40,60,140,.25)); }
+  .n { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: linear-gradient(125deg,#3F6CD8,#9FC2F5); color: #fff; font-weight: 800; margin-right: 8px; }
+  h2 { font-size: 17px; margin: 0; display: flex; align-items: center; }
+  .card p { margin: 0; color: #5A6684; font-size: 13.5px; }
+  .sizes { display: flex; gap: 10px; align-items: flex-end; }
+  .sizes .tile { border-radius: 14px; padding: 8px; display: flex; gap: 8px; align-items: center; }
+  .sizes .light { background: #fff; }
+  .sizes .dark { background: #1D2742; }
+  .sizes img { border-radius: 22%; }
+  .home { margin-top: 36px; background: linear-gradient(160deg, #2B3F8F, #1D2742); border-radius: 30px; padding: 28px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; color: #DCE6FA; }
+  .home div { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; }
+  .home img { width: 72px; height: 72px; border-radius: 22%; box-shadow: 0 8px 18px rgba(0,0,0,.3); }
+  .credit { margin-top: 22px; color: #97A3BD; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>aytos · logo adayları</h1>
+  <p class="lead">Beş aday, Morning Bliss · Buz paletiyle. Her biri uygulama ikonu (1024×1024) olarak çizildi; altta telefon ana ekranındaki küçük hâlleri var.</p>
+  <div class="grid" id="grid"></div>
+  <div class="home" id="home"></div>
+  <p class="credit">4 numaradaki mahalle sınırları: Sudenur Ceyhan, Yozgat Bozok Üniversitesi Şehir ve Bölge Planlama. Kaynak dosyalar: <code>prototype/logo/*.svg</code>, üretici: <code>prototype/tools/logos.py</code>.</p>
+</main>
+<script>
+const L = [
+  ['1-ipek-damla', 'İpek damla', 'Mavi cam bir yağ damlasının içinden şeftali renkli ipek şerit geçiyor. Temanın en doğrudan karşılığı.'],
+  ['2-konum-damlasi', 'Konum damlası', 'Gece mavisi zeminde konum işaretçisi, içinde yağ damlası. “Doğru konteynıra götür” fikrini anlatıyor; ana ekranda en çok öne çıkan.'],
+  ['3-dongu', 'Döngü', 'Mavi ve şeftali iki ipek kol damlanın etrafında dönüyor: geri dönüşüm ve biyodizel döngüsü.'],
+  ['4-mahalle-damlasi', 'Mahalle damlası', 'Damlanın içinde Yozgat’ın 24 mahallesinin gerçek sınırları var. Uygulamanın mahalle verisini simgeliyor.'],
+  ['5-a-harfi', '“a” harfi', 'Karnı yağ damlası, sapı ipek şerit olan bir “a”. Yazıyla birlikte kullanılmaya en uygun aday.'],
+];
+document.getElementById('grid').innerHTML = L.map(([f, t, d], i) => `
+  <div class="card">
+    <img class="big" src="${f}.svg" alt="${t} logosu">
+    <h2><span class="n">${i + 1}</span>${t}</h2>
+    <p>${d}</p>
+    <div class="sizes">
+      <div class="tile light"><img src="${f}.svg" width="48" height="48" alt=""><img src="${f}.svg" width="32" height="32" alt=""></div>
+      <div class="tile dark"><img src="${f}.svg" width="48" height="48" alt=""><img src="${f}.svg" width="32" height="32" alt=""></div>
+    </div>
+  </div>`).join('');
+document.getElementById('home').innerHTML = L.map(([f, t], i) => `<div><img src="${f}.svg" alt="">${i + 1} · aytos</div>`).join('');
+</script>
+</body>
+</html>

@@ -163,24 +163,35 @@ class _AuthPageState extends State<AuthPage> {
                       SizedBox(height: h < 720 ? 28 : h * .14),
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            gradient: kGrad,
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x554A76DC),
-                                blurRadius: 24,
-                                offset: Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.water_drop_outlined,
-                            color: Colors.white,
-                            size: 34,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: .6, end: 1),
+                          duration: reduceMotion(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 700),
+                          curve: Curves.elasticOut,
+                          builder: (_, s, child) =>
+                              Transform.scale(scale: s, child: child),
+                          child: Container(
+                            width: 76,
+                            height: 76,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x554A76DC),
+                                  blurRadius: 24,
+                                  offset: Offset(0, 10),
+                                ),
+                              ],
+                            ),
+                            // Logo: prototype/logo/5-a-harfi.svg
+                            child: Image.asset(
+                              'assets/logo.png',
+                              width: 76,
+                              height: 76,
+                              cacheWidth: 228,
+                              semanticLabel: 'aytos logosu',
+                            ),
                           ),
                         ),
                       ),
