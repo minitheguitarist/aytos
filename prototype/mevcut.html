@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aytos · Mevcut arayüz (v0.1.0-beta.1)</title>
+<script src="data/yozgat-veri.js"></script>
+<style>
+  :root {
+    --primary: #16734c; --on-primary: #fff; --primary-container: #a7f2c6;
+    --surface: #f5f7f2; --card: #ffffff; --outline: #707973; --text: #191c1a;
+    --muted: #404943; --nav: #e6ece6; --error: #ba1a1a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 Roboto, "Noto Sans", system-ui, sans-serif; background: #dfe4de; color: var(--text); }
+  header.page { max-width: 1400px; margin: 0 auto; padding: 28px 24px 8px; }
+  header.page h1 { margin: 0 0 4px; font-size: 22px; }
+  header.page p { margin: 0; color: var(--muted); max-width: 820px; }
+  header.page a { color: var(--primary); }
+  .gallery { display: flex; flex-wrap: wrap; gap: 28px 24px; max-width: 1400px; margin: 0 auto; padding: 20px 24px 48px; }
+  figure { margin: 0; width: 300px; }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  figcaption b { color: var(--text); display: block; font-size: 13px; }
+  .phone { width: 300px; height: 620px; border-radius: 30px; background: #111; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .screen { width: 100%; height: 100%; border-radius: 22px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; position: relative; font-size: 12.5px; }
+  .status { height: 22px; flex: none; display: flex; justify-content: space-between; padding: 4px 16px 0; font-size: 10.5px; color: var(--muted); }
+  .appbar { height: 46px; flex: none; display: flex; align-items: center; padding: 0 8px 0 16px; font-size: 18px; }
+  .appbar .sp { flex: 1; }
+  .icon { width: 32px; height: 32px; display: grid; place-items: center; color: var(--muted); font-size: 16px; }
+  .body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .pad { padding: 10px 14px; }
+  .notice { background: var(--primary-container); border-radius: 10px; padding: 9px 10px; margin: 6px 0; font-size: 11.5px; }
+  .field { border: 1px solid var(--outline); border-radius: 4px; background: #fff; padding: 8px 10px; margin: 6px 0; position: relative; }
+  .field small { position: absolute; top: -8px; left: 8px; background: #fff; padding: 0 3px; font-size: 10px; color: var(--muted); }
+  .helper { font-size: 10px; color: var(--muted); margin: -3px 0 4px 10px; }
+  .btn { border-radius: 999px; text-align: center; padding: 8px 12px; font-weight: 500; margin: 5px 0; }
+  .filled { background: var(--primary); color: var(--on-primary); }
+  .outlined { border: 1px solid var(--outline); color: var(--primary); }
+  .text { color: var(--primary); }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row > * { flex: 1; }
+  .seg { display: flex; border: 1px solid var(--outline); border-radius: 999px; overflow: hidden; margin: 5px 0; }
+  .seg div { flex: 1; text-align: center; padding: 6px; font-size: 11.5px; }
+  .seg .on { background: #cfe9da; }
+  .seg div + div { border-left: 1px solid var(--outline); }
+  .nav { height: 58px; flex: none; background: var(--nav); display: flex; }
+  .nav div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; gap: 2px; color: var(--muted); }
+  .nav .on span { background: #cfe9da; border-radius: 999px; padding: 2px 14px; }
+  .nav .on { color: var(--text); font-weight: 600; }
+  .card { background: var(--card); border-radius: 12px; padding: 10px 12px; margin: 6px 0; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .card h4 { margin: 0 0 2px; font-size: 13.5px; font-weight: 500; }
+  .list-tile { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: #cfe9da; display: grid; place-items: center; font-weight: 600; flex: none; }
+  .h { font-size: 18px; margin: 4px 0; }
+  .map { flex: 1; min-height: 0; position: relative; background: #eef0ea; }
+  .map svg { width: 100%; height: 100%; display: block; }
+  .attrib { position: absolute; right: 4px; bottom: 3px; font-size: 8.5px; background: rgba(255,255,255,.8); padding: 1px 4px; }
+  .sheet-modal { position: absolute; inset: auto 0 0 0; background: #fff; border-radius: 18px 18px 0 0; padding: 16px 18px 22px; box-shadow: 0 -4px 16px rgba(0,0,0,.2); }
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.32); }
+  .dialog { position: absolute; left: 14px; right: 14px; top: 70px; background: #f1f5ef; border-radius: 22px; padding: 18px; }
+  .camera { flex: 1; background: radial-gradient(circle at 50% 45%, #3a3f3c, #101211); position: relative; }
+  .camera .frame { position: absolute; left: 50%; top: 45%; width: 150px; height: 150px; transform: translate(-50%,-50%); border: 3px solid rgba(255,255,255,.85); border-radius: 12px; }
+  .snack { position: absolute; left: 10px; right: 10px; bottom: 66px; background: #2e312e; color: #eef; border-radius: 6px; padding: 10px 12px; font-size: 11.5px; }
+  .notes { max-width: 1400px; margin: 0 auto; padding: 0 24px 56px; }
+  .notes h2 { font-size: 17px; }
+  .notes ul { color: var(--muted); max-width: 900px; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>aytos · Mevcut arayüz (v0.1.0-beta.1)</h1>
+  <p>Bu sayfa Flutter uygulamasının bugünkü ekranlarını kaynak koddaki
+    (<code>lib/main.dart</code>, <code>lib/user_home.dart</code>, <code>lib/admin_home.dart</code>) yerleşim ve metinlere göre çizer.
+    Material 3, yeşil tohum rengi <code>#16734c</code>. Harita döşemesi yerine NCZ'den gelen mahalle sınırları çizildi.
+    Yeni tasarım için <a href="index.html">index.html</a>.</p>
+</header>
+
+<div class="gallery" id="gallery"></div>
+
+<section class="notes">
+  <h2>Mevcut arayüzde gözlenenler</h2>
+  <ul>
+    <li>Harita ekranın yarısını alıyor; altındaki form (konum, miktar, ulaşım, buton) en fazla 340 px ve kaydırılabilir. Rota seçildikten sonra aynı alan rota bilgisine dönüşüyor; dar ekranda harita küçülüyor.</li>
+    <li>Kullanıcı hangi mahallede olduğunu, çalışma alanı içinde olup olmadığını teslimden önce görmüyor. Alan dışıysa yalnızca bir snackbar çıkıyor.</li>
+    <li>Sıralama sekmesi yalnızca kişileri listeliyor; mahalle bilgisi ve kişinin etkisi yok. Puan ve litre tek bir bilgi kutusunda düz metin.</li>
+    <li>Admin konteyner listesi 150 px yüksekliğinde sabit; konteyner sayısı artınca kullanışsızlaşır. Mahalle ve sokak elle yazılıyor.</li>
+    <li>Admin tarafında doluluk sadece sayı; boşaltma zamanı, rota veya yerleşim önerisi yok.</li>
+    <li>Puan ayarları üst çubuktaki küçük bir dişli simgesinde gizli.</li>
+  </ul>
+</section>
+
+<script>
+const D = window.YOZGAT;
+const containers = [
+  { name: 'Konteynır A', mah: 'Medrese', street: 'Demo nokta 1', lat: 39.8180, lon: 34.8147, cap: 100, fill: 20, active: true },
+  { name: 'Konteynır B', mah: 'Aşağı Nohutlu', street: 'Demo nokta 2', lat: 39.8222, lon: 34.8087, cap: 100, fill: 65, active: true },
+  { name: 'Konteynır C', mah: 'Yukarı Nohutlu', street: 'Demo nokta 3', lat: 39.8240, lon: 34.8202, cap: 100, fill: 95, active: true },
+];
+const center = [39.8181, 34.8147];
+
+// Basit SVG harita: mahalle sınırları + işaretçiler + isteğe bağlı rota
+function mapSvg({ zoom = 1, route = false, pos = true, w = 280, h = 300 } = {}) {
+  const span = 0.022 / zoom, cx = center[1], cy = center[0] + 0.002;
+  const k = Math.cos(cy * Math.PI / 180);
+  const sx = lon => (lon - cx) * k / span * w + w / 2;
+  const sy = lat => h / 2 - (lat - cy) / span * w;
+  const pts = ring => ring.map(([la, lo]) => `${sx(lo).toFixed(1)},${sy(la).toFixed(1)}`).join(' ');
+  let s = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice">`;
+  s += `<rect width="${w}" height="${h}" fill="#eef0ea"/>`;
+  for (const m of D.mahalleler) s += `<polygon points="${pts(m.sinir)}" fill="#f8f7f2" stroke="#c9c6ba" stroke-width="0.8"/>`;
+  // OSM benzeri birkaç ana yol izlenimi
+  s += `<path d="M0 ${h*0.62} C ${w*0.3} ${h*0.55}, ${w*0.6} ${h*0.6}, ${w} ${h*0.48}" stroke="#f3d19c" stroke-width="5" fill="none"/>`;
+  s += `<path d="M${w*0.42} 0 C ${w*0.47} ${h*0.4}, ${w*0.5} ${h*0.7}, ${w*0.46} ${h}" stroke="#fff" stroke-width="4" fill="none"/>`;
+  for (const m of D.mahalleler) if (m.alan_km2 > 0.3) {
+    s += `<text x="${sx(m.merkez[1])}" y="${sy(m.merkez[0])}" font-size="7.5" fill="#8b8a80" text-anchor="middle">${m.ad}</text>`;
+  }
+  if (route) {
+    const c = containers[1];
+    s += `<polyline points="${sx(center[1])},${sy(center[0])} ${sx(34.8128)},${sy(39.8196)} ${sx(34.8101)},${sy(39.8204)} ${sx(c.lon)},${sy(c.lat)}" stroke="#16734c" stroke-width="4" fill="none" stroke-linejoin="round"/>`;
+  }
+  for (const c of containers) {
+    const x = sx(c.lon), y = sy(c.lat);
+    s += `<g transform="translate(${x},${y})"><path d="M0 0 C -8 -10 -10 -14 -10 -18 A10 10 0 1 1 10 -18 C 10 -14 8 -10 0 0Z" fill="${c.active ? '#16734c' : '#888'}"/><text y="-14" font-size="9" fill="#fff" text-anchor="middle">♻</text></g>`;
+  }
+  if (pos) s += `<circle cx="${sx(center[1])}" cy="${sy(center[0])}" r="7" fill="#1e88e5" stroke="#fff" stroke-width="2.5"/>`;
+  return s + '</svg><div class="attrib">© OpenStreetMap katkıda bulunanlar</div>';
+}
+
+const status = `<div class="status"><span>09:41</span><span>▲ ▮▮▮ 85%</span></div>`;
+const userNav = on => `<div class="nav">${['🗺 Yağ teslim et', '📊 Sıralama', '🧾 Geçmiş'].map((t, i) => {
+  const [ic, ...l] = t.split(' ');
+  return `<div class="${i === on ? 'on' : ''}"><span>${ic}</span>${l.join(' ')}</div>`;
+}).join('')}</div>`;
+const adminNav = on => `<div class="nav">${['📍 Konteynırlar', '💧 Son dökülenler'].map((t, i) => {
+  const [ic, ...l] = t.split(' ');
+  return `<div class="${i === on ? 'on' : ''}"><span>${ic}</span>${l.join(' ')}</div>`;
+}).join('')}</div>`;
+const appbar = (title, icons = ['⎋']) => `<div class="appbar">${title}<span class="sp"></span>${icons.map(i => `<span class="icon">${i}</span>`).join('')}</div>`;
+
+const screens = [
+  ['Giriş', 'AuthPage · lib/main.dart', `
+    <div class="body pad" style="justify-content:center">
+      <div style="text-align:center;font-size:48px;color:var(--primary)">🌿</div>
+      <div style="text-align:center;font-size:34px;font-weight:700">aytos</div>
+      <div style="text-align:center">Atık yağını dönüştür, Yozgat’a katkı sağla.</div>
+      <div class="h" style="margin-top:16px">Hoş geldiniz</div>
+      <div class="field"><small>E-posta</small>&nbsp;</div>
+      <div class="field"><small>Parola</small>&nbsp;</div>
+      <div class="helper">En az 8 karakter</div>
+      <div class="btn filled">Giriş yap</div>
+      <div class="btn text">Hesap oluştur</div>
+      <hr style="border:0;border-top:1px solid #ccc;width:100%">
+      <div class="btn outlined">🛡 Demo admin girişi</div>
+      <div class="notice">Prototip · Veriler yalnızca bu telefonda saklanır. Harita ve rota için internet gerekir. Konteynır noktaları demo amaçlıdır.</div>
+    </div>`],
+  ['Yağ teslim et · başlangıç', 'UserHome.mapTab · konum, miktar, ulaşım', `
+    ${appbar('aytos')}
+    <div class="body">
+      <div class="map">${mapSvg()}</div>
+      <div class="pad" style="flex:none">
+        <div style="color:#e65100">Demo konumu · Canlı GPS takibi yapılmıyor</div>
+        <div class="row"><div class="btn outlined" style="flex:2">⌖ Konumu yenile</div><div class="btn text">Demo konum</div></div>
+        <div class="field"><small>Yağ miktarı</small>1 litre <span style="float:right">▾</span></div>
+        <div class="seg"><div class="on">✓ 🚶 Yürüyerek</div><div>🚗 Araçla</div></div>
+        <div class="btn filled">⤳ Uygun konteynırı bul</div>
+        <div style="text-align:center">Yozgat · Demo konteynırlar ve simülasyon doluluğu</div>
+      </div>
+    </div>${userNav(0)}`],
+  ['Rota seçildi', 'Seçilen konteyner, km ve dk; Başlat', `
+    ${appbar('aytos')}
+    <div class="body">
+      <div class="map">${mapSvg({ zoom: 1.4, route: true })}</div>
+      <div class="pad" style="flex:none">
+        <div class="row"><div class="btn outlined" style="flex:2">⌖ Konumu yenile</div><div class="btn text">Demo konum</div></div>
+        <div class="field"><small>Yağ miktarı</small>1 litre <span style="float:right">▾</span></div>
+        <div class="seg"><div class="on">✓ 🚶 Yürüyerek</div><div>🚗 Araçla</div></div>
+        <div class="btn filled">⤳ Uygun konteynırı bul</div>
+        <div style="font-size:14px;font-weight:500">Konteynır B · 1.06 km · 14 dk</div>
+        <div>Aşağı Nohutlu Mahallesi · Demo nokta 2</div>
+        <div class="btn filled">Başlat</div>
+      </div>
+    </div>${userNav(0)}`],
+  ['Yönlendirme', 'started = true · QR adımına geçiş', `
+    ${appbar('aytos')}
+    <div class="body">
+      <div class="map">${mapSvg({ zoom: 1.4, route: true })}</div>
+      <div class="pad" style="flex:none">
+        <div style="font-size:14px;font-weight:500">Konteynır B · 1.06 km · 14 dk</div>
+        <div>Aşağı Nohutlu Mahallesi · Demo nokta 2</div>
+        <div>Yürüyüş rotası · Haritadaki yeşil hattı takip edin.</div>
+        <div class="btn filled">Konuma geldim · QR okut</div>
+        <div class="btn text">Yönlendirmeyi durdur</div>
+      </div>
+    </div>${userNav(0)}`],
+  ['Konteyner bilgisi', 'İşaretçiye dokununca alt sayfa', `
+    ${appbar('aytos')}
+    <div class="body"><div class="map">${mapSvg()}</div></div>${userNav(0)}
+    <div class="scrim"></div>
+    <div class="sheet-modal">
+      <div style="font-size:18px">Konteynır C</div>
+      <div>Yukarı Nohutlu Mahallesi · Demo nokta 3</div>
+      <div>Simülasyon doluluğu: 95 / 100 L</div>
+    </div>`],
+  ['QR okutma', 'DeliveryPage · kamera', `
+    <div class="appbar"><span class="icon">←</span>Konteynır QR kodu</div>
+    <div class="pad">Haznedeki QR kodunu kameraya gösterin. Puan için sonraki ekranda onay vermeniz gerekir.</div>
+    <div class="camera"><div class="frame"></div></div>`],
+  ['Teslimi onayla', 'DeliveryPage · QR okunduktan sonra', `
+    <div class="appbar"><span class="icon">←</span>Teslimi onayla</div>
+    <div class="body pad">
+      <div style="font-size:56px;color:var(--primary);text-align:center">✓</div>
+      <div style="font-size:22px">Konteynır B</div>
+      <div>Yozgat · Aşağı Nohutlu Mahallesi · Demo nokta 2</div>
+      <div style="font-size:16px;margin-top:14px">1 litre döktüğünüzü beyan ediyorsunuz.</div>
+      <div style="font-size:19px">10 puan kazanacaksınız.</div>
+      <div class="notice">Puan, Onaylıyorum butonuna bastığınızda eklenir. Admin değerlendirmesinde yağ dışı sıvı tespit edilirse teslim puanı geri alınır ve ceza uygulanır. Bu prototipte her okunabilir QR kabul edilir.</div>
+      <div class="btn filled">Onaylıyorum</div>
+    </div>`],
+  ['Sıralama', 'UserHome.rankingTab', `
+    ${appbar('aytos')}
+    <div class="body pad">
+      <div class="h">Yozgat’a katkın</div>
+      <div class="notice">Ayşe Yılmaz · 25 puan<br>Beyan edilen toplam: 2 litre</div>
+      <div>Bu telefondaki kullanıcıların sıralaması</div>
+      ${[['Ayşe Yılmaz', 25], ['Mehmet Kaya', 10]].map((u, i) => `<div class="card list-tile"><div class="avatar">${i + 1}</div><div style="flex:1">${u[0]}</div><div>${u[1]} puan</div></div>`).join('')}
+    </div>${userNav(1)}`],
+  ['Geçmiş', 'UserHome.historyTab', `
+    ${appbar('aytos')}
+    <div class="body pad">
+      <div class="h">Teslim geçmişi</div>
+      <div class="notice">QR sonrası onayla litre başına 10 puan kazanırsınız. Admin yağ olarak onaylarsa bonus eklenir; reddederse teslim puanı geri alınır ve ceza uygulanır.</div>
+      <div class="card"><h4>Konteynır B</h4>Aşağı Nohutlu Mahallesi · Demo nokta 2<br>11.12.2026 10:12<br>2 L · Yağ · onaylandı<br>Teslim: +20 puan<br>Onay bonusu: +5 puan</div>
+      <div class="card"><h4>Konteynır A</h4>Medrese Mahallesi · Demo nokta 1<br>10.12.2026 18:40<br>1 L · Admin değerlendirmesi bekliyor<br>Teslim: +10 puan</div>
+    </div>${userNav(2)}`],
+  ['Admin · Konteynırlar', 'AdminHome sekme 0 · harita + 150 px liste', `
+    ${appbar('Yönetim', ['⚙', '⎋'])}
+    <div class="body">
+      <div class="pad" style="padding-bottom:0"><div class="notice">Haritada bir noktaya dokunarak konteynır ekleyin. İşaretçiye dokunarak düzenleyin. Doluluk ve cihaz komutları simülasyondur.</div></div>
+      <div class="map">${mapSvg({ pos: false })}</div>
+      <div style="height:150px;overflow:hidden;flex:none">
+        ${containers.map(c => `<div class="list-tile pad" style="padding:7px 14px"><span style="color:#2e7d32">♻</span><div style="flex:1">${c.name}<br><span style="color:var(--muted)">${c.fill} / ${c.cap} L · Aktif</span></div>✎</div>`).join('')}
+      </div>
+    </div>${adminNav(0)}`],
+  ['Admin · Konteyner düzenle', 'ContainerEditor · mahalle ve sokak elle yazılıyor', `
+    ${appbar('Yönetim', ['⚙', '⎋'])}
+    <div class="body"><div class="map">${mapSvg({ pos: false })}</div></div>${adminNav(0)}
+    <div class="scrim"></div>
+    <div class="dialog">
+      <div style="font-size:18px;margin-bottom:8px">Konteynır düzenle</div>
+      <div class="field"><small>Ad</small>Konteynır A</div>
+      <div class="field"><small>Mahalle</small>Medrese</div>
+      <div class="field"><small>Sokak</small>Demo nokta 1</div>
+      <div class="row"><div class="field"><small>Kapasite (L)</small>100</div><div class="field"><small>Doluluk (L)</small>20</div></div>
+      <div class="row" style="justify-content:space-between"><span style="flex:3">Aktif</span><span style="flex:1;text-align:right;color:var(--primary)">●━</span></div>
+      <div class="row" style="justify-content:flex-end"><span class="btn text" style="flex:none">Vazgeç</span><span class="btn text" style="flex:none">Kaydet</span></div>
+    </div>`],
+  ['Admin · Son dökülenler', 'AdminHome sekme 1 · Yağ / Yağ değil', `
+    ${appbar('Yönetim', ['⚙', '⎋'])}
+    <div class="body pad">
+      <div class="h">Son dökülenler</div>
+      <div class="notice">Yağ: +5 bonus<br>Yağ değil: teslim puanını geri al ve −200 ceza uygula.</div>
+      <div class="card"><div style="font-size:17px">Ayşe Yılmaz · 1 L</div>Konteynır A · Medrese Mahallesi · Demo nokta 1<br>10.12.2026 18:40<br>Teslim puanı: +10<br><br>Admin değerlendirmesi bekliyor
+        <div class="row"><div class="btn filled">✓ Yağ</div><div class="btn outlined">✕ Yağ değil</div></div></div>
+      <div class="card"><div style="font-size:17px">Ayşe Yılmaz · 2 L</div>Konteynır B · Aşağı Nohutlu Mahallesi<br>Yağ · onaylandı<br>Cihaz kararı: ACCEPT · Simüle edildi</div>
+    </div>${adminNav(1)}`],
+  ['Admin · Puan ayarları', 'PointsEditor · üst çubuktaki ⚙', `
+    ${appbar('Yönetim', ['⚙', '⎋'])}
+    <div class="body pad"></div>${adminNav(1)}
+    <div class="scrim"></div>
+    <div class="dialog">
+      <div style="font-size:18px;margin-bottom:8px">Puan ayarları</div>
+      <div class="field"><small>Yağ onay bonusu</small>5</div>
+      <div class="field"><small>Yağ değil cezası</small>200</div>
+      <div style="font-size:11px;color:var(--muted)">Yeni değerler yalnızca sonraki kararlarda kullanılır.</div>
+      <div class="row" style="justify-content:flex-end"><span class="btn text" style="flex:none">Vazgeç</span><span class="btn text" style="flex:none">Kaydet</span></div>
+    </div>`],
+  ['Alan dışı uyarısı', 'findRoute · inYozgat() dikdörtgeni', `
+    ${appbar('aytos')}
+    <div class="body"><div class="map">${mapSvg({ pos: false })}</div>
+      <div class="pad" style="flex:none">
+        <div class="row"><div class="btn outlined" style="flex:2">⌖ Konumu yenile</div><div class="btn text">Demo konum</div></div>
+        <div class="field"><small>Yağ miktarı</small>1 litre ▾</div>
+        <div class="btn filled">⤳ Uygun konteynırı bul</div>
+      </div></div>${userNav(0)}
+    <div class="snack">Bu prototip Yozgat merkez çalışma alanı için hazırlanmıştır. Demo konumuyla deneyebilirsiniz.</div>`],
+];
+
+document.getElementById('gallery').innerHTML = screens.map(([t, sub, html]) => `
+  <figure><div class="phone"><div class="screen">${status}${html}</div></div>
+  <figcaption><b>${t}</b>${sub}</figcaption></figure>`).join('');
+</script>
+</body>
+</html>

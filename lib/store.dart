@@ -6,6 +6,16 @@ import 'package:sqflite/sqflite.dart';
 
 typedef DbRow = Map<String, Object?>;
 
+/// Bir teslimin puan dökümü. Kampanya ve az katılımlı mahalle bonusu ayrı
+/// defter kayıtları olarak yazılır; "yağ değil" kararında hepsi geri alınır.
+class PointBreakdown {
+  final int base, campaign, lowBonus;
+  const PointBreakdown(this.base, this.campaign, this.lowBonus);
+  int get total => base + campaign + lowBonus;
+}
+
+const _defaultCampaignMonths = '7,8,10,11'; // 0 tabanlı: Ağu, Eyl, Kas, Ara
+
 class Store {
   final Database db;
   Store(this.db);
@@ -19,7 +29,7 @@ class Store {
     final db = await f.openDatabase(
       location,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -31,7 +41,7 @@ class Store {
             'CREATE TABLE containers(id INTEGER PRIMARY KEY, name TEXT NOT NULL, neighborhood TEXT NOT NULL, street TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, capacity REAL NOT NULL, fill REAL NOT NULL, active INTEGER NOT NULL DEFAULT 1)',
           );
           await db.execute(
-            "CREATE TABLE deliveries(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), container_id INTEGER NOT NULL REFERENCES containers(id), liters REAL NOT NULL, base_points INTEGER NOT NULL, created TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', reviewed TEXT, container_name TEXT NOT NULL, address TEXT NOT NULL)",
+            "CREATE TABLE deliveries(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), container_id INTEGER NOT NULL REFERENCES containers(id), liters REAL NOT NULL, base_points INTEGER NOT NULL, created TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', reviewed TEXT, container_name TEXT NOT NULL, address TEXT NOT NULL, mahalle TEXT, month INTEGER)",
           );
           await db.execute(
             'CREATE TABLE ledger(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), delivery_id TEXT NOT NULL REFERENCES deliveries(id), kind TEXT NOT NULL, points INTEGER NOT NULL, created TEXT NOT NULL, UNIQUE(delivery_id, kind))',
@@ -40,7 +50,10 @@ class Store {
             'CREATE TABLE decisions(id INTEGER PRIMARY KEY, delivery_id TEXT UNIQUE NOT NULL REFERENCES deliveries(id), container_id INTEGER NOT NULL REFERENCES containers(id), command TEXT NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL)',
           );
           await db.execute(
-            'CREATE TABLE settings(id INTEGER PRIMARY KEY CHECK(id = 1), bonus INTEGER NOT NULL, penalty INTEGER NOT NULL)',
+            "CREATE TABLE settings(id INTEGER PRIMARY KEY CHECK(id = 1), bonus INTEGER NOT NULL, penalty INTEGER NOT NULL, low_on INTEGER NOT NULL DEFAULT 1, low_bonus INTEGER NOT NULL DEFAULT 1, camp_months TEXT NOT NULL DEFAULT '$_defaultCampaignMonths', camp_mult REAL NOT NULL DEFAULT 1.5)",
+          );
+          await db.execute(
+            'CREATE INDEX deliveries_mahalle ON deliveries(mahalle, created)',
           );
           await db.insert('settings', {'id': 1, 'bonus': 5, 'penalty': 200});
           await db.insert('users', {
@@ -49,11 +62,11 @@ class Store {
             'password': await hashPassword('Aytos123!'),
             'role': 'admin',
           });
-          // These are demo locations, not deployed collection points.
+          // Demo noktalar; mahalle adları NCZ sınırlarına göre doğrulandı.
           for (final c in [
             {
               'name': 'Konteynır A',
-              'neighborhood': 'Medrese',
+              'neighborhood': 'Fatih',
               'street': 'Demo nokta 1',
               'lat': 39.8180,
               'lon': 34.8147,
@@ -62,7 +75,7 @@ class Store {
             },
             {
               'name': 'Konteynır B',
-              'neighborhood': 'Aşağı Nohutlu',
+              'neighborhood': 'Medrese',
               'street': 'Demo nokta 2',
               'lat': 39.8222,
               'lon': 34.8087,
@@ -71,7 +84,7 @@ class Store {
             },
             {
               'name': 'Konteynır C',
-              'neighborhood': 'Yukarı Nohutlu',
+              'neighborhood': 'Erdoğan Akdağ',
               'street': 'Demo nokta 3',
               'lat': 39.8240,
               'lon': 34.8202,
@@ -80,6 +93,27 @@ class Store {
             },
           ]) {
             await db.insert('containers', c);
+          }
+        },
+        onUpgrade: (db, from, to) async {
+          if (from < 2) {
+            await db.execute('ALTER TABLE deliveries ADD COLUMN mahalle TEXT');
+            await db.execute('ALTER TABLE deliveries ADD COLUMN month INTEGER');
+            await db.execute(
+              'ALTER TABLE settings ADD COLUMN low_on INTEGER NOT NULL DEFAULT 1',
+            );
+            await db.execute(
+              'ALTER TABLE settings ADD COLUMN low_bonus INTEGER NOT NULL DEFAULT 1',
+            );
+            await db.execute(
+              "ALTER TABLE settings ADD COLUMN camp_months TEXT NOT NULL DEFAULT '$_defaultCampaignMonths'",
+            );
+            await db.execute(
+              'ALTER TABLE settings ADD COLUMN camp_mult REAL NOT NULL DEFAULT 1.5',
+            );
+            await db.execute(
+              'CREATE INDEX IF NOT EXISTS deliveries_mahalle ON deliveries(mahalle, created)',
+            );
           }
         },
       ),
@@ -161,14 +195,35 @@ class Store {
     orderBy: 'id DESC',
   );
   Future<DbRow> settings() async => (await db.query('settings')).single;
-  Future<void> saveSettings(int bonus, int penalty) async {
-    if (bonus < 0 || penalty < 0) {
+
+  static Set<int> campaignMonths(DbRow settings) => {
+    for (final s in ((settings['camp_months'] as String?) ?? '').split(','))
+      if (int.tryParse(s.trim()) != null) int.parse(s.trim()),
+  };
+
+  Future<void> saveSettings(
+    int bonus,
+    int penalty, {
+    bool? lowOn,
+    int? lowBonus,
+    Set<int>? campaignMonths,
+    double? campaignMultiplier,
+  }) async {
+    if (bonus < 0 || penalty < 0 || (lowBonus ?? 0) < 0) {
       throw Exception('Puan değerleri negatif olamaz.');
     }
-    await db.update('settings', {
-      'bonus': bonus,
-      'penalty': penalty,
-    }, where: 'id = 1');
+    if (campaignMultiplier != null &&
+        (campaignMultiplier < 1 || campaignMultiplier > 3)) {
+      throw Exception('Kampanya çarpanı 1 ile 3 arasında olmalı.');
+    }
+    final row = <String, Object?>{'bonus': bonus, 'penalty': penalty};
+    if (lowOn != null) row['low_on'] = lowOn ? 1 : 0;
+    if (lowBonus != null) row['low_bonus'] = lowBonus;
+    if (campaignMonths != null) {
+      row['camp_months'] = (campaignMonths.toList()..sort()).join(',');
+    }
+    if (campaignMultiplier != null) row['camp_mult'] = campaignMultiplier;
+    await db.update('settings', row, where: 'id = 1');
   }
 
   Future<void> saveContainer(DbRow row) async {
@@ -189,23 +244,112 @@ class Store {
     }
   }
 
+  /// Toplama rotasında boşaltılan konteynırın doluluğu sıfırlanır.
+  Future<void> emptyContainer(int id) =>
+      db.update('containers', {'fill': 0.0}, where: 'id = ?', whereArgs: [id]);
+
+  /// Eski kurulumlarda elle yazılmış mahalle adlarını haritadaki sınırla eşler.
+  Future<void> syncNeighborhoods(
+    String? Function(double lat, double lon) at,
+  ) async {
+    for (final c in await containers()) {
+      final m = at((c['lat'] as num).toDouble(), (c['lon'] as num).toDouble());
+      if (m != null && m != c['neighborhood']) {
+        await db.update(
+          'containers',
+          {'neighborhood': m},
+          where: 'id = ?',
+          whereArgs: [c['id']],
+        );
+      }
+    }
+  }
+
+  /// İP-9: son 30 günde teslim sayısı en düşük üçte birlik mahalleler.
+  /// Eşitlikte eşik değerdeki bütün mahalleler dahil edilir.
+  static Future<Set<String>> _lowParticipation(
+    DatabaseExecutor ex,
+    Iterable<String> names,
+    DateTime at,
+  ) async {
+    final all = names.toList();
+    if (all.length < 3) return {};
+    final rows = await ex.rawQuery(
+      "SELECT mahalle, COUNT(*) AS n FROM deliveries WHERE status != 'rejected' AND mahalle IS NOT NULL AND created >= ? AND created < ? GROUP BY mahalle",
+      [
+        at.toUtc().subtract(const Duration(days: 30)).toIso8601String(),
+        at.toUtc().toIso8601String(),
+      ],
+    );
+    final counts = {for (final n in all) n: 0};
+    for (final r in rows) {
+      if (counts.containsKey(r['mahalle'])) {
+        counts[r['mahalle'] as String] = (r['n'] as num).toInt();
+      }
+    }
+    final sorted = counts.values.toList()..sort();
+    final threshold = sorted[sorted.length ~/ 3 - 1];
+    return {
+      for (final e in counts.entries)
+        if (e.value <= threshold) e.key,
+    };
+  }
+
+  Future<Set<String>> lowParticipation(
+    Iterable<String> names, {
+    DateTime? at,
+  }) => _lowParticipation(db, names, at ?? DateTime.now());
+
+  static Future<PointBreakdown> _points(
+    DatabaseExecutor ex,
+    double liters,
+    String? mahalle,
+    Iterable<String> names,
+    DateTime at,
+  ) async {
+    final s = (await ex.query('settings')).single;
+    final base = (liters * 10).round();
+    final campaign = campaignMonths(s).contains(at.month - 1)
+        ? (base * (((s['camp_mult'] as num?) ?? 1) - 1)).round()
+        : 0;
+    final low =
+        mahalle != null &&
+            (s['low_on'] ?? 1) == 1 &&
+            (await _lowParticipation(ex, names, at)).contains(mahalle)
+        ? ((s['low_bonus'] as num?) ?? 1).toInt()
+        : 0;
+    return PointBreakdown(base, campaign, low);
+  }
+
+  /// Teslim öncesi kullanıcıya gösterilen tahmini kazanç.
+  Future<PointBreakdown> previewPoints(
+    double liters, {
+    String? mahalle,
+    Iterable<String> names = const [],
+    DateTime? at,
+  }) => _points(db, liters, mahalle, names, at ?? DateTime.now());
+
   // Confirmation and points are committed together. The session ID is idempotent.
-  Future<void> confirm(
+  Future<PointBreakdown?> confirm(
     String sessionId,
     int userId,
     int containerId,
-    double liters,
-  ) async {
+    double liters, {
+    String? mahalle,
+    Iterable<String> names = const [],
+    DateTime? at,
+  }) async {
     if (liters <= 0 || !liters.isFinite) {
       throw Exception('Geçersiz miktar.');
     }
-    await db.transaction((tx) async {
+    final when = at ?? DateTime.now();
+    return db.transaction((tx) async {
       if ((await tx.query(
         'deliveries',
         where: 'id = ?',
         whereArgs: [sessionId],
       )).isNotEmpty) {
-        return;
+        return null;
       }
       final c = (await tx.query(
         'containers',
@@ -226,31 +370,41 @@ class Store {
       if (user['role'] != 'user') {
         throw Exception('Teslim için kullanıcı hesabı gerekir.');
       }
-      final now = DateTime.now().toUtc().toIso8601String();
-      final points = (liters * 10).round();
+      final p = await _points(tx, liters, mahalle, names, when);
+      final now = when.toUtc().toIso8601String();
       await tx.insert('deliveries', {
         'id': sessionId,
         'user_id': userId,
         'container_id': containerId,
         'liters': liters,
-        'base_points': points,
+        'base_points': p.base,
         'created': now,
         'container_name': c['name'],
         'address': '${c['neighborhood']} Mahallesi · ${c['street']}',
+        'mahalle': mahalle,
+        'month': when.month - 1,
       });
-      await tx.insert('ledger', {
-        'user_id': userId,
-        'delivery_id': sessionId,
-        'kind': 'base',
-        'points': points,
-        'created': now,
-      });
+      Future<void> entry(String kind, int points) async {
+        if (points == 0) return;
+        await tx.insert('ledger', {
+          'user_id': userId,
+          'delivery_id': sessionId,
+          'kind': kind,
+          'points': points,
+          'created': now,
+        });
+      }
+
+      await entry('base', p.base);
+      await entry('kampanya', p.campaign);
+      await entry('mahalle', p.lowBonus);
       await tx.update(
         'containers',
         {'fill': (c['fill'] as num).toDouble() + liters},
         where: 'id = ?',
         whereArgs: [containerId],
       );
+      return p;
     });
   }
 
@@ -281,11 +435,17 @@ class Store {
         whereArgs: [deliveryId],
       );
       if (!oil) {
+        final earned = Sqflite.firstIntValue(
+          await tx.rawQuery(
+            "SELECT COALESCE(SUM(points),0) FROM ledger WHERE delivery_id = ? AND kind IN ('base','kampanya','mahalle')",
+            [deliveryId],
+          ),
+        )!;
         await tx.insert('ledger', {
           'user_id': d['user_id'],
           'delivery_id': deliveryId,
           'kind': 'reversal',
-          'points': -(d['base_points'] as int),
+          'points': -earned,
           'created': now,
         });
       }
@@ -305,4 +465,51 @@ class Store {
       });
     });
   }
+
+  /// İP-8: mahallelere göre kabul edilen + bekleyen teslim litresi.
+  Future<Map<String, ({double liters, int count})>> mahalleStats({
+    int days = 90,
+  }) async {
+    final rows = await db.rawQuery(
+      "SELECT mahalle, SUM(liters) AS l, COUNT(*) AS n FROM deliveries WHERE status != 'rejected' AND mahalle IS NOT NULL AND created >= ? GROUP BY mahalle",
+      [DateTime.now().toUtc().subtract(Duration(days: days)).toIso8601String()],
+    );
+    return {
+      for (final r in rows)
+        r['mahalle'] as String: (
+          liters: (r['l'] as num).toDouble(),
+          count: (r['n'] as num).toInt(),
+        ),
+    };
+  }
+
+  /// İP-11: mahallenin son 30 gündeki toplamı ve kullanıcının payı.
+  Future<({double total, double mine})> mahalleMonth(
+    String mahalle,
+    int userId,
+  ) async {
+    final r = (await db.rawQuery(
+      "SELECT COALESCE(SUM(liters),0) AS t, COALESCE(SUM(CASE WHEN user_id = ? THEN liters ELSE 0 END),0) AS m FROM deliveries WHERE status != 'rejected' AND mahalle = ? AND created >= ?",
+      [
+        userId,
+        mahalle,
+        DateTime.now()
+            .toUtc()
+            .subtract(const Duration(days: 30))
+            .toIso8601String(),
+      ],
+    )).single;
+    return (
+      total: (r['t'] as num).toDouble(),
+      mine: (r['m'] as num).toDouble(),
+    );
+  }
+
+  Future<double> litersSince(Duration d) async =>
+      ((await db.rawQuery(
+                "SELECT COALESCE(SUM(liters),0) AS t FROM deliveries WHERE status != 'rejected' AND created >= ?",
+                [DateTime.now().toUtc().subtract(d).toIso8601String()],
+              )).single['t']
+              as num)
+          .toDouble();
 }

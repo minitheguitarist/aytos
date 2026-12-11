@@ -1,7 +1,7 @@
 name: Android prototype
 on:
   push:
-    branches: [main, feat/android-prototype]
+    branches: [main, feat/android-prototype, 'prototype/**']
   pull_request:
 permissions:
   contents: read

@@ -2,14 +2,22 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'store.dart';
-import 'user_home.dart';
+import 'package:latlong2/latlong.dart';
 import 'admin_home.dart';
+import 'geo.dart';
+import 'store.dart';
+import 'ui.dart';
+import 'user_home.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    runApp(AytosApp(store: await Store.open()));
+    // Veritabanı ve mahalle verisi aynı anda yüklenir.
+    final (store, geo) = await (Store.open(), Geo.load()).wait;
+    unawaited(
+      store.syncNeighborhoods((lat, lon) => geo.mahalleAt(LatLng(lat, lon))),
+    );
+    runApp(AytosApp(store: store, geo: geo));
   } catch (_) {
     runApp(
       const MaterialApp(
@@ -27,7 +35,8 @@ Future<void> main() async {
 
 class AytosApp extends StatelessWidget {
   final Store store;
-  const AytosApp({super.key, required this.store});
+  final Geo geo;
+  const AytosApp({super.key, required this.store, required this.geo});
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -35,26 +44,17 @@ class AytosApp extends StatelessWidget {
     locale: const Locale('tr'),
     supportedLocales: const [Locale('tr')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff16734c)),
-      scaffoldBackgroundColor: const Color(0xfff5f7f2),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-        filled: true,
-        fillColor: Colors.white,
-      ),
-    ),
-    home: AuthPage(store: store),
+    theme: buildTheme(),
+    home: AuthPage(store: store, geo: geo),
   );
 }
 
 String message(Object e) => e.toString().replaceFirst('Exception: ', '');
 void notify(BuildContext context, Object e) {
   if (context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message(e))));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message(e))));
   }
 }
 
@@ -68,7 +68,7 @@ String dateText(Object? value) {
 String statusText(Object? s) => switch (s) {
   'accepted' => 'Yağ · onaylandı',
   'rejected' => 'Yağ değil · reddedildi',
-  _ => 'Admin değerlendirmesi bekliyor',
+  _ => 'Değerlendirme bekliyor',
 };
 
 class Notice extends StatelessWidget {
@@ -80,16 +80,17 @@ class Notice extends StatelessWidget {
     margin: const EdgeInsets.symmetric(vertical: 8),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.primaryContainer,
-      borderRadius: BorderRadius.circular(12),
+      color: C.a4,
+      borderRadius: BorderRadius.circular(14),
     ),
-    child: Text(text),
+    child: Text(text, style: const TextStyle(fontSize: 12.5, color: C.ink2)),
   );
 }
 
 class AuthPage extends StatefulWidget {
   final Store store;
-  const AuthPage({super.key, required this.store});
+  final Geo geo;
+  const AuthPage({super.key, required this.store, required this.geo});
   @override
   State<AuthPage> createState() => _AuthPageState();
 }
@@ -119,10 +120,15 @@ class _AuthPageState extends State<AuthPage> {
       if (!mounted) return;
       FocusScope.of(context).unfocus();
       await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => user['role'] == 'admin'
-              ? AdminHome(store: widget.store, user: user)
-              : UserHome(store: widget.store, user: user),
+        PageRouteBuilder(
+          transitionDuration: const Duration(milliseconds: 450),
+          pageBuilder: (_, _, _) => user['role'] == 'admin'
+              ? AdminHome(store: widget.store, geo: widget.geo, user: user)
+              : UserHome(store: widget.store, geo: widget.geo, user: user),
+          transitionsBuilder: (_, a, _, child) => FadeTransition(
+            opacity: CurvedAnimation(parent: a, curve: Curves.easeOut),
+            child: child,
+          ),
         ),
       );
     } catch (e) {
@@ -133,94 +139,148 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Icon(
-                  Icons.eco_rounded,
-                  size: 72,
-                  color: Color(0xff16734c),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'aytos',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+  Widget build(BuildContext context) {
+    final h = MediaQuery.sizeOf(context).height;
+    return Scaffold(
+      body: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: h * .5,
+            child: const SilkBackground(),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(26, 24, 26, 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(height: h < 720 ? 28 : h * .14),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            gradient: kGrad,
+                            borderRadius: BorderRadius.circular(22),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x554A76DC),
+                                blurRadius: 24,
+                                offset: Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.water_drop_outlined,
+                            color: Colors.white,
+                            size: 34,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'aytos',
+                        style: TextStyle(
+                          fontSize: 40,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.2,
+                        ),
+                      ),
+                      const Text(
+                        'Atık yağını doğru konteynıra götür, mahallene ve Yozgat’a katkı sağla.',
+                        style: TextStyle(color: C.ink2, fontSize: 15),
+                      ),
+                      const SizedBox(height: 22),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOut,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              registration ? 'Hesap oluştur' : 'Hoş geldiniz',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (registration) ...[
+                              TextField(
+                                controller: name,
+                                textInputAction: TextInputAction.next,
+                                decoration: const InputDecoration(
+                                  labelText: 'Ad soyad',
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                          ],
+                        ),
+                      ),
+                      TextField(
+                        controller: email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: const InputDecoration(labelText: 'E-posta'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: password,
+                        obscureText: true,
+                        onSubmitted: (_) => submit(),
+                        decoration: const InputDecoration(
+                          labelText: 'Parola',
+                          helperText: 'En az 8 karakter',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      GradientButton(
+                        busy
+                            ? 'Lütfen bekleyin…'
+                            : registration
+                            ? 'Kayıt ol'
+                            : 'Giriş yap',
+                        busy: busy,
+                        onPressed: submit,
+                      ),
+                      TextButton(
+                        onPressed: busy
+                            ? null
+                            : () =>
+                                  setState(() => registration = !registration),
+                        child: Text(
+                          registration ? 'Zaten hesabım var' : 'Hesap oluştur',
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      GhostButton(
+                        'Demo admin girişi',
+                        icon: Icons.admin_panel_settings_outlined,
+                        onPressed: busy ? null : () => submit(admin: true),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Prototip · Veriler yalnızca bu telefonda saklanır. Harita ve rota için internet gerekir.',
+                        textAlign: TextAlign.center,
+                        style: tiny,
+                      ),
+                    ],
                   ),
                 ),
-                const Text(
-                  'Atık yağını dönüştür, Yozgat’a katkı sağla.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 28),
-                Text(
-                  registration ? 'Hesap oluştur' : 'Hoş geldiniz',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 16),
-                if (registration) ...[
-                  TextField(
-                    controller: name,
-                    decoration: const InputDecoration(labelText: 'Ad soyad'),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                TextField(
-                  controller: email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(labelText: 'E-posta'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: password,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Parola',
-                    helperText: 'En az 8 karakter',
-                  ),
-                ),
-                const SizedBox(height: 18),
-                FilledButton(
-                  onPressed: busy ? null : submit,
-                  child: Text(
-                    busy
-                        ? 'Lütfen bekleyin…'
-                        : registration
-                        ? 'Kayıt ol'
-                        : 'Giriş yap',
-                  ),
-                ),
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => setState(() => registration = !registration),
-                  child: Text(
-                    registration ? 'Zaten hesabım var' : 'Hesap oluştur',
-                  ),
-                ),
-                const Divider(),
-                OutlinedButton.icon(
-                  onPressed: busy ? null : () => submit(admin: true),
-                  icon: const Icon(Icons.admin_panel_settings_outlined),
-                  label: const Text('Demo admin girişi'),
-                ),
-                const Notice(
-                  'Prototip · Veriler yalnızca bu telefonda saklanır. Harita ve rota için internet gerekir. Konteynır noktaları demo amaçlıdır.',
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }

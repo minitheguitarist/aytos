@@ -1,22 +1,49 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import 'geo.dart';
 import 'store.dart';
 
 class RouteResult {
   final DbRow container;
   final List<LatLng> line;
   final double meters, seconds;
-  RouteResult(this.container, this.line, this.meters, this.seconds);
+  final int candidates;
+  RouteResult(
+    this.container,
+    this.line,
+    this.meters,
+    this.seconds, {
+    this.candidates = 1,
+  });
 }
 
+class CollectionRoute {
+  final List<DbRow> stops;
+  final List<LatLng> line;
+  final double meters, seconds;
+  const CollectionRoute(this.stops, this.line, this.meters, this.seconds);
+}
+
+/// Toplama aracının çıkış noktası (varsayım; belediye ile netleştirilecek).
+const depot = LatLng(39.8197, 34.8045);
+
 class Routing {
-  Future<RouteResult> route(LatLng start, DbRow container, bool walking) async {
-    final service = walking ? 'routed-foot' : 'routed-car';
+  // Tek istemci: bağlantılar yeniden kullanılır.
+  final http.Client _client;
+  Routing([http.Client? client]) : _client = client ?? http.Client();
+
+  Future<({List<LatLng> line, double meters, double seconds})> _osrm(
+    String service,
+    List<LatLng> points,
+  ) async {
+    final coords = points.map((p) => '${p.longitude},${p.latitude}').join(';');
     final url = Uri.parse(
-      'https://routing.openstreetmap.de/$service/route/v1/driving/${start.longitude},${start.latitude};${container['lon']},${container['lat']}?overview=full&geometries=geojson',
+      'https://routing.openstreetmap.de/$service/route/v1/driving/$coords?overview=full&geometries=geojson',
     );
-    final response = await http.get(url).timeout(const Duration(seconds: 15));
+    final response = await _client
+        .get(url)
+        .timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
       throw Exception(
         'Rota servisine ulaşılamadı. İnternet bağlantısını kontrol edin.',
@@ -27,16 +54,25 @@ class Routing {
       throw Exception('Bu konteynıra uygun bir yol bulunamadı.');
     }
     final r = data['routes'][0];
-    return RouteResult(
-      container,
-      (r['geometry']['coordinates'] as List)
-          .map(
-            (p) => LatLng((p[1] as num).toDouble(), (p[0] as num).toDouble()),
-          )
-          .toList(),
-      (r['distance'] as num).toDouble(),
-      (r['duration'] as num).toDouble(),
+    return (
+      line: [
+        for (final p in r['geometry']['coordinates'] as List)
+          LatLng((p[1] as num).toDouble(), (p[0] as num).toDouble()),
+      ],
+      meters: (r['distance'] as num).toDouble(),
+      seconds: (r['duration'] as num).toDouble(),
     );
+  }
+
+  Future<RouteResult> route(LatLng start, DbRow container, bool walking) async {
+    final r = await _osrm(walking ? 'routed-foot' : 'routed-car', [
+      start,
+      LatLng(
+        (container['lat'] as num).toDouble(),
+        (container['lon'] as num).toDouble(),
+      ),
+    ]);
+    return RouteResult(container, r.line, r.meters, r.seconds);
   }
 
   Future<RouteResult> best(
@@ -57,21 +93,43 @@ class Routing {
         'Bu miktar için yeterli kapasitesi olan aktif konteynır bulunamadı.',
       );
     }
-    // Compare actual road distances for every eligible container. Partial failure
-    // is reported rather than claiming an unverified nearest result.
-    final results = <RouteResult>[];
-    for (final c in candidates) {
-      results.add(await route(start, c, walking));
-    }
+    // Bütün adaylar aynı anda sorgulanır; bekleme en yavaş tek sorgu kadardır.
+    // Biri başarısız olursa eksik veriyle "en yakın" denmez, hata gösterilir.
+    final results = await Future.wait(
+      candidates.map((c) => route(start, c, walking)),
+    );
     results.sort((a, b) => a.meters.compareTo(b.meters));
-    return results.first;
+    final r = results.first;
+    return RouteResult(
+      r.container,
+      r.line,
+      r.meters,
+      r.seconds,
+      candidates: results.length,
+    );
+  }
+
+  /// İP-4: boşaltılacak konteynırlar en yakın komşu sırasıyla dizilir,
+  /// çıkış noktasına dönen tek araç rotası hesaplanır.
+  Future<CollectionRoute> collection(List<DbRow> containers) async {
+    if (containers.isEmpty) {
+      throw Exception('Bu hafta boşaltılması gereken konteynır yok.');
+    }
+    LatLng pos(DbRow c) =>
+        LatLng((c['lat'] as num).toDouble(), (c['lon'] as num).toDouble());
+    final left = [...containers];
+    final stops = <DbRow>[];
+    var cur = depot;
+    while (left.isNotEmpty) {
+      left.sort((a, b) => meters(cur, pos(a)).compareTo(meters(cur, pos(b))));
+      final next = left.removeAt(0);
+      stops.add(next);
+      cur = pos(next);
+    }
+    final r = await _osrm('routed-car', [depot, ...stops.map(pos), depot]);
+    return CollectionRoute(stops, r.line, r.meters, r.seconds);
   }
 }
 
-bool inYozgat(LatLng p) =>
-    p.latitude >= 39.55 &&
-    p.latitude <= 40.05 &&
-    p.longitude >= 34.4 &&
-    p.longitude <= 35.2;
 String litersText(num n) =>
     n.toStringAsFixed(n == n.roundToDouble() ? 0 : 1).replaceAll('.', ',');

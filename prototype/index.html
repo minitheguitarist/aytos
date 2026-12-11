@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>aytos · Yeni arayüz prototipi</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data/yozgat-veri.js"></script>
+<style>
+:root {
+  --g900:#0b3d2a; --g700:#0f5c3d; --g600:#16734c; --g500:#1f8a5b; --g100:#e3f3ea; --g50:#f1f8f4;
+  --oil:#e9a100; --oil-soft:#fff4d6;
+  --ink:#16201b; --ink2:#55615a; --ink3:#8a948e; --line:#e4e9e5;
+  --bg:#f5f6f2; --card:#fff; --danger:#c2391b; --danger-soft:#fde9e4; --warn:#b86e00; --warn-soft:#fff1d9;
+  --d-az:#f4cf5d; --d-orta:#ee8a2c; --d-cok:#c2391b;
+  --r:16px; --shadow:0 1px 2px rgba(16,32,24,.06), 0 4px 16px rgba(16,32,24,.06);
+  --ease: cubic-bezier(.2,.8,.2,1);
+}
+* { box-sizing:border-box; }
+html,body { height:100%; }
+body { margin:0; font:14px/1.45 "Inter","Segoe UI",Roboto,"Noto Sans",system-ui,sans-serif; color:var(--ink); background:#e7eae4; -webkit-font-smoothing:antialiased; }
+button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
+input,select { font:inherit; }
+.stage { min-height:100%; display:flex; gap:40px; justify-content:center; align-items:flex-start; padding:32px 24px; }
+
+/* ---------- Yan panel (yalnızca masaüstü) ---------- */
+.panel { width:340px; flex:none; position:sticky; top:32px; max-height:calc(100vh - 64px); overflow:auto; padding-right:4px; }
+.panel h1 { font-size:20px; margin:0 0 4px; letter-spacing:-.01em; }
+.panel p { margin:0 0 12px; color:var(--ink2); font-size:13px; }
+.panel a { color:var(--g600); }
+.pcard { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:var(--shadow); }
+.pcard h3 { margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink3); }
+.prow { display:flex; gap:8px; }
+.pbtn { flex:1; padding:8px 10px; border-radius:10px; background:var(--g50); color:var(--g700); font-weight:600; font-size:13px; }
+.pbtn.on { background:var(--g700); color:#fff; }
+.pbtn.ghost { background:#f3f4f2; color:var(--ink2); font-weight:500; }
+.panel select { width:100%; padding:8px; border-radius:10px; border:1px solid var(--line); background:#fff; }
+.wp { display:flex; gap:10px; padding:7px 0; border-top:1px solid var(--line); align-items:flex-start; }
+.wp:first-of-type { border-top:0; }
+.wp b { font-size:11px; color:var(--g700); background:var(--g100); border-radius:6px; padding:2px 6px; flex:none; margin-top:1px; }
+.wp div { flex:1; font-size:13px; }
+.wp small { display:block; color:var(--ink3); font-size:11.5px; }
+.wp button { font-size:12px; color:var(--g600); font-weight:600; padding:2px 4px; flex:none; }
+
+/* ---------- Telefon ---------- */
+.device { width:392px; height:820px; flex:none; border-radius:52px; background:#0d0f0e; padding:12px; box-shadow:0 30px 60px rgba(0,0,0,.25), inset 0 0 0 2px #2a2d2b; position:sticky; top:32px; }
+.app { position:relative; width:100%; height:100%; border-radius:40px; overflow:hidden; background:var(--bg); isolation:isolate; }
+.app .notch { position:absolute; top:10px; left:50%; width:110px; height:30px; transform:translateX(-50%); background:#0d0f0e; border-radius:20px; z-index:2000; pointer-events:none; }
+@media (max-width: 820px) {
+  .stage { padding:0; display:block; }
+  .panel { display:none; }
+  .device { width:100%; height:100dvh; border-radius:0; padding:0; box-shadow:none; position:relative; top:0; }
+  .app { border-radius:0; }
+  .app .notch { display:none; }
+}
+.view { position:absolute; inset:0; display:none; flex-direction:column; }
+.view.on { display:flex; }
+.tabview { position:absolute; inset:0 0 72px 0; display:none; }
+.tabview.on { display:block; }
+.scroll { overflow-y:auto; padding:56px 18px 24px; scrollbar-width:none; }
+.scroll::-webkit-scrollbar { display:none; }
+
+/* Alt sekme çubuğu */
+.tabbar { position:absolute; left:0; right:0; bottom:0; height:72px; background:rgba(255,255,255,.96); backdrop-filter:blur(8px); border-top:1px solid var(--line); display:flex; padding:6px 8px 14px; z-index:900; }
+.tabbar button { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; color:var(--ink3); font-weight:500; border-radius:12px; }
+.tabbar button svg { width:22px; height:22px; }
+.tabbar button.on { color:var(--g700); font-weight:700; }
+.tabbar button.on .ti { background:var(--g100); }
+.ti { width:52px; height:28px; border-radius:14px; display:grid; place-items:center; transition:background .2s; }
+.tabbar .badge { position:absolute; margin:-14px 0 0 22px; background:var(--danger); color:#fff; font-size:10px; border-radius:9px; padding:0 5px; line-height:16px; }
+
+/* Başlıklar, kartlar */
+.ttl { font-size:26px; font-weight:750; letter-spacing:-.02em; margin:0 0 2px; }
+.sub { color:var(--ink2); margin:0 0 16px; font-size:13.5px; }
+.card { background:var(--card); border-radius:var(--r); padding:16px; box-shadow:var(--shadow); margin-bottom:12px; }
+.card h3 { margin:0 0 6px; font-size:15px; }
+.muted { color:var(--ink2); }
+.tiny { font-size:11.5px; color:var(--ink3); }
+.tag { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; border-radius:999px; padding:2px 8px; background:#f0f2ef; color:var(--ink2); white-space:nowrap; }
+.tag.g { background:var(--g100); color:var(--g700); }
+.tag.oil { background:var(--oil-soft); color:#8a5a00; }
+.tag.warn { background:var(--warn-soft); color:var(--warn); }
+.tag.danger { background:var(--danger-soft); color:var(--danger); }
+.dot { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; }
+.dot.az { background:var(--d-az); } .dot.orta { background:var(--d-orta); } .dot.cok { background:var(--d-cok); }
+.btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:14px 16px; border-radius:14px; font-weight:650; font-size:15px; transition:transform .12s var(--ease), background .2s; }
+.btn:active { transform:scale(.98); }
+.btn.primary { background:var(--g700); color:#fff; }
+.btn.primary:disabled { background:#9db5a8; cursor:default; }
+.btn.oil { background:var(--oil); color:#2b1d00; }
+.btn.soft { background:var(--g50); color:var(--g700); }
+.btn.ghost { background:#f1f3f0; color:var(--ink); font-weight:550; }
+.btn.danger { background:var(--danger-soft); color:var(--danger); }
+.btn.sm { padding:9px 12px; font-size:13px; border-radius:11px; width:auto; }
+.row { display:flex; gap:8px; align-items:center; }
+.row > .grow { flex:1; min-width:0; }
+.seg { display:flex; background:#eef1ed; border-radius:12px; padding:3px; }
+.seg button { flex:1; padding:8px 6px; border-radius:9px; font-size:13px; font-weight:600; color:var(--ink2); display:flex; justify-content:center; gap:6px; align-items:center; }
+.seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+.chips { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; }
+.chip { flex:none; min-width:58px; padding:10px 12px; border-radius:12px; background:#f1f3f0; font-weight:650; text-align:center; font-size:14px; border:2px solid transparent; }
+.chip small { display:block; font-weight:500; font-size:10.5px; color:var(--ink3); }
+.chip.on { background:var(--oil-soft); border-color:var(--oil); color:#5a3b00; }
+.bar { height:8px; background:#edf0ec; border-radius:6px; overflow:hidden; }
+.bar > i { display:block; height:100%; background:var(--g500); border-radius:6px; transition:width .5s var(--ease); }
+.bar.oil > i { background:var(--oil); }
+.bar.warn > i { background:#e7900e; }
+.bar.danger > i { background:var(--danger); }
+.kv { display:flex; justify-content:space-between; padding:5px 0; font-size:13.5px; }
+.kv + .kv { border-top:1px dashed var(--line); }
+.kv b.pos { color:var(--g600); } .kv b.neg { color:var(--danger); }
+hr.sep { border:0; border-top:1px solid var(--line); margin:12px 0; }
+
+/* ---------- Harita ekranı ---------- */
+.mapfill { position:absolute; inset:0; background:#e9ece6; }
+.nomap { position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:40px; color:var(--ink2); }
+.leaflet-control-attribution { font-size:9px !important; }
+.top-ui { position:absolute; left:12px; right:12px; top:48px; z-index:800; display:flex; flex-direction:column; gap:8px; pointer-events:none; }
+.top-ui > * { pointer-events:auto; }
+.pill { display:flex; align-items:center; gap:10px; background:#fff; border-radius:16px; padding:10px 12px; box-shadow:0 4px 18px rgba(0,0,0,.12); }
+.pill .ic { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; flex:none; background:var(--g100); color:var(--g700); }
+.pill.out .ic { background:var(--danger-soft); color:var(--danger); }
+.pill.none .ic { background:#f0f2ef; color:var(--ink3); }
+.pill b { display:block; font-size:14px; }
+.pill span { font-size:12px; color:var(--ink2); }
+.ribbon { align-self:flex-start; display:flex; align-items:center; gap:6px; background:var(--oil); color:#2b1d00; font-weight:650; font-size:12px; padding:6px 10px; border-radius:999px; box-shadow:0 3px 10px rgba(233,161,0,.35); }
+.fabs { position:absolute; right:12px; z-index:800; display:flex; flex-direction:column; gap:8px; transition:bottom .3s var(--ease); }
+.fab { width:44px; height:44px; border-radius:14px; background:#fff; box-shadow:0 4px 14px rgba(0,0,0,.14); display:grid; place-items:center; color:var(--ink); position:relative; }
+.fab.on { background:var(--g700); color:#fff; }
+.fab svg { width:22px; height:22px; }
+.legend { position:absolute; left:12px; z-index:800; background:#fff; border-radius:12px; padding:8px 10px; box-shadow:0 4px 14px rgba(0,0,0,.12); font-size:11.5px; display:none; transition:bottom .3s var(--ease); }
+.legend.on { display:block; }
+.legend div { display:flex; align-items:center; gap:6px; }
+.sheet { position:absolute; left:0; right:0; bottom:0; z-index:850; background:#fff; border-radius:24px 24px 0 0; box-shadow:0 -6px 24px rgba(0,0,0,.12); padding:8px 18px 16px; max-height:70%; overflow:auto; scrollbar-width:none; }
+#asheet { max-height:44%; }
+.grab { width:40px; height:5px; border-radius:3px; background:#dfe3df; margin:0 auto 10px; }
+.sheet h2 { font-size:18px; margin:2px 0 10px; letter-spacing:-.01em; }
+.sheet .stack > * + * { margin-top:10px; }
+.preview { display:flex; justify-content:space-between; align-items:center; background:var(--g50); border-radius:12px; padding:10px 12px; }
+.preview b { font-size:18px; color:var(--g700); }
+.preview small { display:block; color:var(--ink2); font-size:11.5px; }
+.dest { display:flex; gap:12px; align-items:flex-start; }
+.dest .big { font-size:28px; font-weight:750; letter-spacing:-.02em; line-height:1; }
+.hint { font-size:11.5px; color:var(--ink3); text-align:center; }
+
+/* Leaflet işaretçileri */
+.cpin { width:38px; height:38px; border-radius:50% 50% 50% 4px; transform:rotate(-45deg); background:var(--g700); display:grid; place-items:center; box-shadow:0 3px 8px rgba(0,0,0,.3); border:2px solid #fff; }
+.cpin span { transform:rotate(45deg); color:#fff; font-size:11px; font-weight:750; }
+.cpin.warn { background:#d9820b; } .cpin.danger { background:var(--danger); } .cpin.off { background:#8d958f; }
+.cpin.sel { outline:3px solid var(--oil); }
+.mepin { width:18px; height:18px; border-radius:50%; background:#1e7be5; border:3px solid #fff; box-shadow:0 0 0 6px rgba(30,123,229,.2); }
+.sug { width:34px; height:34px; border-radius:50%; background:#fff; border:2.5px dashed var(--g600); display:grid; place-items:center; font-weight:800; color:var(--g700); font-size:13px; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+.stop { width:24px; height:24px; border-radius:50%; background:var(--ink); color:#fff; display:grid; place-items:center; font-size:12px; font-weight:800; border:2px solid #fff; }
+.depot { width:26px; height:26px; border-radius:8px; background:var(--g900); color:#fff; display:grid; place-items:center; font-size:13px; border:2px solid #fff; }
+.mlabel { background:none; border:0; box-shadow:none; font-size:10px; font-weight:600; color:#5b6a62; text-shadow:0 0 3px #fff, 0 0 3px #fff; white-space:nowrap; }
+
+/* Admin harita çipleri */
+.mchips { position:absolute; top:56px; left:12px; right:12px; z-index:800; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; }
+.mchip { flex:none; background:#fff; border-radius:999px; padding:7px 12px; font-size:12.5px; font-weight:600; box-shadow:0 2px 10px rgba(0,0,0,.12); display:flex; gap:6px; align-items:center; }
+.mchip.on { background:var(--g700); color:#fff; }
+
+/* Sıralama listesi */
+.rank { display:flex; align-items:center; gap:12px; padding:11px 2px; border-top:1px solid var(--line); }
+.rank:first-child { border-top:0; }
+.rank > .grow { flex:1; min-width:0; }
+.rank .n { width:26px; height:26px; border-radius:9px; display:grid; place-items:center; font-weight:750; font-size:12.5px; background:#f1f3f0; flex:none; }
+.rank.top .n { background:var(--oil-soft); color:#7a5000; }
+.rank.me { background:var(--g50); margin:0 -10px; padding:11px 12px; border-radius:12px; border-top-color:transparent; }
+.rank .v { text-align:right; font-weight:700; font-size:14px; flex:none; min-width:54px; }
+.rank .v small { display:block; font-weight:500; color:var(--ink3); font-size:11px; }
+
+/* Grafik */
+.chart { display:flex; align-items:flex-end; gap:5px; height:120px; padding-top:8px; }
+.chart .col { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end; }
+.chart .col i { width:100%; border-radius:5px 5px 2px 2px; background:#cfd8d2; display:block; }
+.chart .col.camp i { background:var(--oil); }
+.chart .col.now i { outline:2px solid var(--ink); outline-offset:1px; }
+.chart .col span { font-size:9.5px; color:var(--ink3); }
+
+/* KPI */
+.kpis { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+.kpi { background:var(--card); border-radius:14px; padding:12px 14px; box-shadow:var(--shadow); }
+.kpi b { font-size:24px; letter-spacing:-.02em; display:block; }
+.kpi span { font-size:12px; color:var(--ink2); }
+.kpi.alert b { color:var(--danger); }
+
+/* Kaplamalar */
+.overlay { position:absolute; inset:0; z-index:1500; display:none; }
+.overlay.on { display:block; }
+.scrim { position:absolute; inset:0; background:rgba(10,20,15,.4); animation:fade .2s; }
+.dialog { position:absolute; left:0; right:0; bottom:0; background:#fff; border-radius:24px 24px 0 0; padding:10px 20px 22px; animation:up .28s var(--ease); max-height:88%; overflow:auto; }
+.full { position:absolute; inset:0; background:var(--bg); animation:up .3s var(--ease); display:flex; flex-direction:column; }
+.full.dark { background:#0e1210; color:#fff; }
+.full header { padding:52px 18px 10px; display:flex; align-items:center; gap:8px; }
+.full header button { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; background:rgba(127,127,127,.15); }
+.full .content { flex:1; overflow:auto; padding:8px 20px 24px; }
+.camera { flex:1; position:relative; background:radial-gradient(circle at 50% 40%, #2c332f, #0b0d0c 70%); }
+.camera .frame { position:absolute; left:50%; top:42%; width:220px; height:220px; transform:translate(-50%,-50%); border-radius:24px; box-shadow:0 0 0 2000px rgba(0,0,0,.35); }
+.camera .frame::before { content:""; position:absolute; inset:0; border-radius:24px; border:3px solid rgba(255,255,255,.9); }
+.camera .scanline { position:absolute; left:14px; right:14px; height:3px; background:var(--oil); border-radius:2px; box-shadow:0 0 12px var(--oil); animation:scan 2s ease-in-out infinite alternate; }
+.field { display:block; margin-bottom:12px; }
+.field span { display:block; font-size:12px; color:var(--ink2); margin-bottom:5px; font-weight:600; }
+.field input, .field select { width:100%; padding:12px; border-radius:12px; border:1.5px solid var(--line); background:#fff; outline:none; }
+.field input:focus { border-color:var(--g500); }
+.field input[readonly] { background:var(--g50); color:var(--g700); font-weight:600; }
+.switch { display:flex; justify-content:space-between; align-items:center; padding:8px 0; }
+.switch i { width:46px; height:28px; border-radius:14px; background:#cfd6d1; position:relative; transition:background .2s; flex:none; }
+.switch i::after { content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:left .2s var(--ease); box-shadow:0 1px 3px rgba(0,0,0,.2); }
+.switch.on i { background:var(--g600); } .switch.on i::after { left:21px; }
+.mgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.mgrid button { padding:8px 0; border-radius:10px; background:#f1f3f0; font-size:12.5px; font-weight:600; }
+.mgrid button.on { background:var(--oil); color:#2b1d00; }
+.success { text-align:center; padding-top:20px; }
+.success .check { width:96px; height:96px; border-radius:50%; background:var(--g100); display:grid; place-items:center; margin:0 auto 16px; animation:pop .5s var(--ease); }
+.success .check svg { width:52px; height:52px; stroke:var(--g600); stroke-width:3.5; fill:none; stroke-dasharray:60; stroke-dashoffset:60; animation:draw .5s .25s var(--ease) forwards; }
+.success .pts { font-size:44px; font-weight:800; color:var(--g700); letter-spacing:-.03em; }
+.toast { position:absolute; left:16px; right:16px; bottom:88px; z-index:1800; background:#1b2420; color:#fff; border-radius:14px; padding:12px 14px; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,.25); transform:translateY(20px); opacity:0; transition:.25s var(--ease); pointer-events:none; }
+.toast.on { transform:none; opacity:1; }
+.spin { width:16px; height:16px; border-radius:50%; border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; animation:rot .8s linear infinite; }
+
+/* Giriş */
+.login { padding:90px 26px 30px; display:flex; flex-direction:column; height:100%; background:linear-gradient(180deg, var(--g50), var(--bg) 45%); }
+.logo { width:64px; height:64px; border-radius:20px; background:var(--g700); display:grid; place-items:center; margin-bottom:18px; box-shadow:0 10px 24px rgba(15,92,61,.35); }
+.logo svg { width:36px; height:36px; }
+
+@keyframes up { from { transform:translateY(30px); opacity:0; } }
+@keyframes fade { from { opacity:0; } }
+@keyframes scan { from { top:14px; } to { top:200px; } }
+@keyframes pop { 0% { transform:scale(.6); opacity:0; } 70% { transform:scale(1.08); } }
+@keyframes draw { to { stroke-dashoffset:0; } }
+@keyframes rot { to { transform:rotate(360deg); } }
+.fadein { animation:fade .25s; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="panel">
+    <h1>aytos · yeni arayüz prototipi</h1>
+    <p>Harita verisiyle gelen özelliklerin çalışan taslağı. Bugünkü ekranlar için <a href="mevcut.html">mevcut.html</a>, iş paketleri için <a href="README.md">README</a>.</p>
+    <div class="pcard">
+      <h3>Rol</h3>
+      <div class="prow">
+        <button class="pbtn" data-a="role" data-r="user" id="pr-user">Kullanıcı</button>
+        <button class="pbtn" data-a="role" data-r="admin" id="pr-admin">Admin</button>
+        <button class="pbtn ghost" data-a="logout">Çıkış</button>
+      </div>
+    </div>
+    <div class="pcard">
+      <h3>Simülasyon</h3>
+      <label class="tiny" for="simMonth">Uygulamanın içinde bulunduğu ay (kampanya ve plan için)</label>
+      <select id="simMonth"></select>
+      <div class="prow" style="margin-top:10px">
+        <button class="pbtn ghost" data-a="reset">Verileri sıfırla</button>
+      </div>
+      <p class="tiny" style="margin:10px 0 0">Diğer kullanıcılar, teslimler ve mahalle sıralaması <b>örnek veridir</b>. Konteynerler aytos'taki 3 demo noktasıdır.</p>
+    </div>
+    <div class="pcard">
+      <h3>İş paketleri · nerede?</h3>
+      <div id="wplist"></div>
+    </div>
+    <p class="tiny">Harita: © OpenStreetMap katkıda bulunanlar, döşeme © Esri · Rota: FOSSGIS OSRM · Mahalle ve yoğunluk verisi: Sudenur Ceyhan, Yozgat Bozok Üniversitesi Şehir ve Bölge Planlama (NÜFUS YOĞUNLUK HARİTA.NCZ)</p>
+  </aside>
+
+  <div class="device"><div class="app" id="app">
+    <div class="notch"></div>
+
+    <!-- Giriş -->
+    <section class="view on" id="v-login">
+      <div class="login">
+        <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c3.5 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.5-6.8 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg></div>
+        <div class="ttl" style="font-size:34px">aytos</div>
+        <p class="sub" style="font-size:15px">Atık yağını doğru konteynere götür, mahallene ve Yozgat'a katkı sağla.</p>
+        <label class="field"><span>E-posta</span><input value="ayse@ornek.com" autocomplete="off"></label>
+        <label class="field"><span>Parola</span><input type="password" value="prototip1" autocomplete="off"></label>
+        <button class="btn primary" data-a="role" data-r="user">Giriş yap</button>
+        <div style="flex:1"></div>
+        <button class="btn ghost" data-a="role" data-r="admin">Demo admin girişi</button>
+        <p class="tiny" style="text-align:center;margin-top:10px">Prototip · Veriler bu tarayıcıda saklanır.</p>
+      </div>
+    </section>
+
+    <!-- Kullanıcı -->
+    <section class="view" id="v-user">
+      <div class="tabview on" data-tab="teslim">
+        <div class="mapfill" id="umap"></div>
+        <div class="top-ui">
+          <div class="pill" id="locpill"></div>
+          <button class="ribbon" id="ribbon" data-a="utab" data-t="etki" style="display:none"></button>
+        </div>
+        <div class="fabs" id="ufabs">
+          <button class="fab" data-a="density" title="Yoğunluk katmanı" id="ufab-density"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/></svg></button>
+          <button class="fab" data-a="recenter" title="Konuma odaklan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+        </div>
+        <div class="legend" id="ulegend"></div>
+        <div class="sheet" id="usheet"></div>
+      </div>
+      <div class="tabview scroll" data-tab="mahalle" id="t-mahalle"></div>
+      <div class="tabview scroll" data-tab="etki" id="t-etki"></div>
+      <div class="tabview scroll" data-tab="gecmis" id="t-gecmis"></div>
+      <nav class="tabbar" id="utabbar"></nav>
+    </section>
+
+    <!-- Admin -->
+    <section class="view" id="v-admin">
+      <div class="tabview scroll" data-tab="ozet" id="a-ozet"></div>
+      <div class="tabview" data-tab="harita">
+        <div class="mapfill" id="amap"></div>
+        <div class="mchips" id="amchips"></div>
+        <div class="legend" id="alegend"></div>
+        <div class="sheet" id="asheet"></div>
+      </div>
+      <div class="tabview scroll" data-tab="plan" id="a-plan"></div>
+      <div class="tabview scroll" data-tab="teslim" id="a-teslim"></div>
+      <div class="tabview scroll" data-tab="ayar" id="a-ayar"></div>
+      <nav class="tabbar" id="atabbar"></nav>
+    </section>
+
+    <div class="overlay" id="overlay"></div>
+    <div class="toast" id="toast"></div>
+  </div></div>
+</div>
+
+<script>
+'use strict';
+const D = window.YOZGAT;
+const AYLAR = D.aylar;
+const KG = D.aylik_kg_2025;
+const CENTER = [39.8181, 34.8147];       // aytos demo merkezi (lib/map_view.dart)
+const DEPOT = [39.8197, 34.8045];        // toplama aracı çıkış noktası (varsayım)
+const DEMO = [39.8215, 34.8190];         // demo kullanıcı konumu (Fatih Mah., A'ya ≈ 535 m)
+const OIL_KG_PER_L = 0.92;
+const WALK_LIMIT_M = 400;                // ≈ 5 dk yürüyüş
+const CLASS_W = { cok: 3, orta: 2, az: 1 };
+const CLASS_TXT = { cok: 'Çok yoğun', orta: 'Orta yoğun', az: 'Az yoğun' };
+const DAY = 864e5;
+
+// ---------- Geometri (İP-5, İP-6) ----------
+const rad = d => d * Math.PI / 180;
+function dist(a, b) {
+  const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+function inRing(p, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [yi, xi] = ring[i], [yj, xj] = ring[j];
+    if ((yi > p[0]) !== (yj > p[0]) && p[1] < (xj - xi) * (p[0] - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function mahalleAt(p) { const m = D.mahalleler.find(m => inRing(p, m.sinir)); return m ? m.ad : null; }
+function nearestMahalle(p) {
+  let best = null, bd = Infinity;
+  for (const m of D.mahalleler) for (const q of m.sinir) { const d = dist(p, q); if (d < bd) { bd = d; best = m.ad; } }
+  return { ad: best, d: bd };
+}
+// Aynı adlı parçaları (Taşköprü) birleştir
+const MAH = (() => {
+  const by = new Map();
+  for (const m of D.mahalleler) {
+    const x = by.get(m.ad);
+    if (!x) by.set(m.ad, { ad: m.ad, sinif: m.sinif, alan: m.alan_km2, merkez: m.merkez, _a: m.alan_km2 });
+    else { x.alan += m.alan_km2; if (m.alan_km2 > x._a) { x.merkez = m.merkez; x._a = m.alan_km2; } }
+  }
+  return [...by.values()].sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
+})();
+const MAHBY = Object.fromEntries(MAH.map(m => [m.ad, m]));
+const demand = m => CLASS_W[m.sinif] * m.alan;
+const TOTAL_DEMAND = MAH.reduce((a, m) => a + demand(m), 0);
+
+// ---------- Biçim ----------
+const fmt = (n, d = 0) => Number(n).toLocaleString('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+const km = m => m >= 1000 ? fmt(m / 1000, 2) + ' km' : fmt(m) + ' m';
+const dk = s => Math.max(1, Math.ceil(s / 60)) + ' dk';
+const dateTxt = t => new Date(t).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = id => document.getElementById(id);
+
+// ---------- Depo (store.dart kurallarının tarayıcı karşılığı) ----------
+const KEY = 'aytos-proto-v1';
+let S;
+function seed() {
+  const now = Date.now();
+  const users = [
+    { id: 1, name: 'Demo Admin', role: 'admin' },
+    { id: 2, name: 'Ayşe Yılmaz', role: 'user' },
+  ];
+  ['Mehmet Kaya', 'Zeynep Demir', 'Ali Çelik', 'Elif Şahin', 'Mustafa Arslan', 'Fatma Doğan', 'Emre Yıldız', 'Hatice Koç', 'Burak Aydın', 'Esra Öztürk']
+    .forEach((n, i) => users.push({ id: 3 + i, name: n, role: 'user', sample: true }));
+  S = {
+    v: 1, month: new Date().getMonth(), users, meId: 2, nextC: 4,
+    containers: [
+      { id: 1, name: 'Konteynır A', street: 'Demo nokta 1', lat: 39.8180, lon: 34.8147, cap: 100, fill: 20, active: true },
+      { id: 2, name: 'Konteynır B', street: 'Demo nokta 2', lat: 39.8222, lon: 34.8087, cap: 100, fill: 65, active: true },
+      { id: 3, name: 'Konteynır C', street: 'Demo nokta 3', lat: 39.8240, lon: 34.8202, cap: 100, fill: 95, active: true },
+    ],
+    deliveries: [], ledger: [], decisions: [],
+    settings: { bonus: 5, penalty: 200, lowOn: true, low: 1, campMonths: [7, 8, 10, 11], campMult: 1.5 },
+    prefs: { density: false },
+  };
+  // Örnek teslimler: mahalle talep ağırlığına göre dağıtılır
+  let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const pickMah = () => { let r = rnd() * TOTAL_DEMAND; for (const m of MAH) { r -= demand(m); if (r <= 0) return m.ad; } return MAH[0].ad; };
+  const items = [];
+  for (let i = 0; i < 52; i++) {
+    items.push({ user: 3 + Math.floor(rnd() * 10), mah: pickMah(), liters: [0.5, 1, 1, 2, 2, 3, 5][Math.floor(rnd() * 7)], t: now - rnd() * 75 * DAY });
+  }
+  items.push({ user: 2, mah: 'Fatih', liters: 2, t: now - 21 * DAY }, { user: 2, mah: 'Fatih', liters: 1, t: now - 9 * DAY }, { user: 2, mah: 'Fatih', liters: 3, t: now - 2 * DAY });
+  items.sort((a, b) => a.t - b.t);
+  items.forEach((it, i) => {
+    const c = S.containers[i % 3];
+    const id = 'seed-' + i;
+    confirmDelivery({ session: id, userId: it.user, containerId: c.id, liters: it.liters, mah: it.mah, when: it.t, month: new Date(it.t).getMonth(), seeding: true });
+    if (now - it.t > 3 * DAY) review(1, id, rnd() > 0.1, it.t + DAY);
+  });
+  // Doluluk demo değerlerine döner (örnek teslimler konteyneri taşırmasın)
+  S.containers[0].fill = 20; S.containers[1].fill = 65; S.containers[2].fill = 95;
+  save();
+}
+function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (_) { S = null; } if (!S || S.v !== 1) seed(); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} }
+const me = () => S.users.find(u => u.id === S.meId);
+const containerMah = c => mahalleAt([c.lat, c.lon]) || '—';
+const isCamp = m => S.settings.campMonths.includes(m);
+
+// İP-9: son 30 günde teslim sayısı en düşük üçte birlik mahalleler
+function lowParticipation(when = Date.now()) {
+  const cnt = Object.fromEntries(MAH.map(m => [m.ad, 0]));
+  for (const d of S.deliveries) if (d.status !== 'rejected' && d.created < when && d.created >= when - 30 * DAY && d.mah in cnt) cnt[d.mah]++;
+  const sorted = Object.values(cnt).sort((a, b) => a - b);
+  const thr = sorted[Math.floor(sorted.length / 3) - 1];
+  return new Set(Object.keys(cnt).filter(k => cnt[k] <= thr));
+}
+function pointsFor(liters, mah, month, when = Date.now()) {
+  const base = Math.round(liters * 10);
+  const camp = isCamp(month) ? Math.round(base * (S.settings.campMult - 1)) : 0;
+  const low = S.settings.lowOn && mah && lowParticipation(when).has(mah) ? S.settings.low : 0;
+  return { base, camp, low, total: base + camp + low };
+}
+// Onay + puan tek işlemde; aynı oturum ikinci kez puan üretmez
+function confirmDelivery({ session, userId, containerId, liters, mah, when = Date.now(), month = S.month, seeding = false }) {
+  if (S.deliveries.some(d => d.id === session)) return null;
+  const c = S.containers.find(c => c.id === containerId);
+  if (!seeding && (!c.active || c.cap - c.fill < liters)) throw new Error('Konteyner artık uygun değil. Lütfen yeniden rota seçin.');
+  const p = pointsFor(liters, mah, month, when);
+  S.deliveries.push({ id: session, userId, containerId, liters, mah, created: when, month, status: 'pending', container: c.name, cmah: containerMah(c) });
+  const L = (kind, points) => points && S.ledger.push({ userId, deliveryId: session, kind, points, created: when });
+  L('base', p.base); L('kampanya', p.camp); L('mahalle', p.low);
+  c.fill = Math.min(c.cap, c.fill + liters);
+  return p;
+}
+function review(adminId, id, oil, when = Date.now()) {
+  if (S.users.find(u => u.id === adminId)?.role !== 'admin') throw new Error('Admin yetkisi gerekli.');
+  const d = S.deliveries.find(d => d.id === id);
+  if (!d || d.status !== 'pending') return;
+  d.status = oil ? 'accepted' : 'rejected'; d.reviewed = when;
+  if (!oil) {
+    const earned = S.ledger.filter(l => l.deliveryId === id && ['base', 'kampanya', 'mahalle'].includes(l.kind)).reduce((a, l) => a + l.points, 0);
+    S.ledger.push({ userId: d.userId, deliveryId: id, kind: 'reversal', points: -earned, created: when });
+  }
+  S.ledger.push({ userId: d.userId, deliveryId: id, kind: oil ? 'bonus' : 'penalty', points: oil ? S.settings.bonus : -S.settings.penalty, created: when });
+  S.decisions.push({ deliveryId: id, command: oil ? 'ACCEPT' : 'REJECT', state: 'simulated', created: when });
+}
+const userPoints = uid => S.ledger.filter(l => l.userId === uid).reduce((a, l) => a + l.points, 0);
+const LEDGER_TXT = { base: 'Teslim', kampanya: 'Kampanya', mahalle: 'Az katılımlı mahalle bonusu', bonus: 'Onay bonusu', reversal: 'Teslim puanı iadesi', penalty: 'Ceza' };
+
+// ---------- İP-2 · Yerleşim önerisi ----------
+function coverage() {
+  const act = S.containers.filter(c => c.active);
+  const rows = MAH.map(m => {
+    let d = Infinity; for (const c of act) d = Math.min(d, dist(m.merkez, [c.lat, c.lon]));
+    return { m, d, w: demand(m) };
+  });
+  const covered = rows.filter(r => r.d <= WALK_LIMIT_M).reduce((a, r) => a + r.w, 0);
+  const sugg = rows.filter(r => r.d > WALK_LIMIT_M).sort((a, b) => b.w - a.w).slice(0, 5);
+  return { pct: covered / TOTAL_DEMAND, sugg, rows };
+}
+// ---------- İP-3 · Kapasite ve boşaltma planı ----------
+function capacityPlan(month) {
+  const act = S.containers.filter(c => c.active);
+  const share = new Map(act.map(c => [c.id, 0]));
+  for (const m of MAH) {
+    let best = null, bd = Infinity;
+    for (const c of act) { const d = dist(m.merkez, [c.lat, c.lon]); if (d < bd) { bd = d; best = c; } }
+    if (best) share.set(best.id, share.get(best.id) + demand(m));
+  }
+  const monthL = KG[month] / OIL_KG_PER_L;
+  const days = new Date(2026, month + 1, 0).getDate();
+  return S.containers.map(c => {
+    const sh = c.active ? share.get(c.id) / TOTAL_DEMAND : 0;
+    const rate = monthL * sh / days;
+    const free = c.cap - c.fill;
+    const dtf = rate > 0 ? free / rate : Infinity;
+    const ratio = c.fill / c.cap;
+    const status = !c.active ? 'off' : (dtf < 3 || ratio >= .9) ? 'danger' : (dtf < 7 || ratio >= .7) ? 'warn' : 'ok';
+    return { c, sh, rate, dtf, ratio, status };
+  }).sort((a, b) => a.dtf - b.dtf);
+}
+// ---------- Rota (OSRM, yedek: kuş uçuşu × 1,3) ----------
+async function osrm(profile, pts) {
+  const url = `https://routing.openstreetmap.de/routed-${profile}/route/v1/driving/${pts.map(p => p[1] + ',' + p[0]).join(';')}?overview=full&geometries=geojson`;
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 9000);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    const j = await r.json();
+    if (j.code !== 'Ok' || !j.routes.length) throw new Error('rota yok');
+    const rt = j.routes[0];
+    return { line: rt.geometry.coordinates.map(([x, y]) => [y, x]), m: rt.distance, s: rt.duration, real: true };
+  } catch (_) {
+    let m = 0; for (let i = 1; i < pts.length; i++) m += dist(pts[i - 1], pts[i]);
+    m *= 1.3;
+    return { line: pts, m, s: m / (profile === 'foot' ? 1.3 : 7), real: false };
+  } finally { clearTimeout(t); }
+}
+
+// ---------- Arayüz durumu ----------
+const ui = { role: null, utab: 'teslim', atab: 'ozet', pos: null, posMode: null, liters: 1, walking: true, route: null, started: false, session: null, busy: false,
+  rankMode: 'litre', amap: { density: false, sugg: true, cover: false }, collect: null, planMonth: null };
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2600);
+}
+const ICON = {
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
+  mah: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  etki: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3c3.2 3.9 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.3-6.1 5.5-10z"/></svg>',
+  gecmis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  ozet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>',
+  plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/></svg>',
+  ayar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  back: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
+};
+
+// ---------- Görünüm geçişleri ----------
+function setRole(r) {
+  ui.role = r; S.meId = r === 'admin' ? 1 : 2; save();
+  for (const v of ['login', 'user', 'admin']) $('v-' + v).classList.toggle('on', (r || 'login') === v);
+  $('pr-user').classList.toggle('on', r === 'user'); $('pr-admin').classList.toggle('on', r === 'admin');
+  closeOverlay();
+  if (r === 'user') setUTab(ui.utab); else if (r === 'admin') setATab(ui.atab);
+}
+function tabbar(el, items, active, act) {
+  $(el).innerHTML = items.map(([k, label, ic, badge]) => `<button class="${k === active ? 'on' : ''}" data-a="${act}" data-t="${k}"><span class="ti">${ICON[ic]}</span>${label}${badge ? `<span class="badge">${badge}</span>` : ''}</button>`).join('');
+}
+function showTab(view, t) { for (const x of $(view).querySelectorAll('.tabview')) x.classList.toggle('on', x.dataset.tab === t); }
+function setUTab(t) {
+  ui.utab = t; showTab('v-user', t);
+  tabbar('utabbar', [['teslim', 'Teslim', 'map'], ['mahalle', 'Mahalleler', 'mah'], ['etki', 'Etkim', 'etki'], ['gecmis', 'Geçmiş', 'gecmis']], t, 'utab');
+  if (t === 'teslim') { ensureUMap(); renderTeslim(); }
+  if (t === 'mahalle') renderMahalleler();
+  if (t === 'etki') renderEtki();
+  if (t === 'gecmis') renderGecmis();
+}
+function setATab(t) {
+  ui.atab = t; showTab('v-admin', t);
+  const pend = S.deliveries.filter(d => d.status === 'pending').length;
+  tabbar('atabbar', [['ozet', 'Özet', 'ozet'], ['harita', 'Harita', 'map'], ['plan', 'Plan', 'plan'], ['teslim', 'Teslimler', 'inbox', pend || ''], ['ayar', 'Ayarlar', 'ayar']], t, 'atab');
+  if (t === 'ozet') renderOzet();
+  if (t === 'harita') { ensureAMap(); renderAHarita(); }
+  if (t === 'plan') renderPlan();
+  if (t === 'teslim') renderATeslim();
+  if (t === 'ayar') renderAyar();
+}
+
+// ---------- Leaflet yardımcıları ----------
+const hasL = () => !!window.L;
+function baseMap(el) {
+  const m = L.map(el, { zoomControl: false, attributionControl: true }).setView(CENTER, 14);
+  m.attributionControl.setPrefix(false);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Döşeme © Esri · kaynaklar: Esri, HERE, Garmin, © OpenStreetMap katkıda bulunanlar' }).addTo(m);
+  return m;
+}
+function bordersLayer(labels = true) {
+  const g = L.layerGroup();
+  for (const m of D.mahalleler) L.polygon(m.sinir, { color: '#4f6b5c', weight: 1, opacity: .55, dashArray: '3 4', fill: false, interactive: false }).addTo(g);
+  if (labels) for (const m of MAH) if (m.alan > .25) L.marker(m.merkez, { interactive: false, icon: L.divIcon({ className: 'mlabel', html: esc(m.ad), iconSize: null }) }).addTo(g);
+  return g;
+}
+function densityLayer() {
+  const g = L.layerGroup(); const col = { az: '#f4cf5d', orta: '#ee8a2c', cok: '#c2391b' };
+  for (const k of ['az', 'orta', 'cok']) for (const p of D.yogunluk.filter(p => p.sinif === k))
+    L.polygon(p.sinir, { color: col[k], weight: 1, fillColor: col[k], fillOpacity: k === 'az' ? .28 : .38, interactive: false }).addTo(g);
+  return g;
+}
+function legendHtml() {
+  return `<b style="font-size:11px">Yoğunluk (NCZ, 2025)</b>${['cok', 'orta', 'az'].map(k => `<div><span class="dot ${k}"></span>${CLASS_TXT[k]}</div>`).join('')}`;
+}
+function containerIcon(c, opts = {}) {
+  const r = c.fill / c.cap; const cls = !c.active ? 'off' : r >= .9 ? 'danger' : r >= .7 ? 'warn' : '';
+  return L.divIcon({ className: '', html: `<div class="cpin ${cls} ${opts.sel ? 'sel' : ''}"><span>${Math.round(r * 100)}%</span></div>`, iconSize: [38, 38], iconAnchor: [4, 38] });
+}
+
+// ---------- Kullanıcı · Teslim ----------
+let umap, UL = {};
+function ensureUMap() {
+  if (!hasL()) { $('umap').innerHTML = '<div class="nomap">Harita kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin; diğer ekranlar çalışır.</div>'; return; }
+  if (umap) { setTimeout(() => umap.invalidateSize(), 0); return; }
+  umap = baseMap('umap');
+  UL.borders = bordersLayer(false).addTo(umap);
+  UL.density = densityLayer();
+  UL.cont = L.layerGroup().addTo(umap); UL.route = L.layerGroup().addTo(umap); UL.me = L.layerGroup().addTo(umap);
+  umap.on('click', e => { if (!ui.started && !ui.busy) setPos([e.latlng.lat, e.latlng.lng], 'demo'); });
+}
+function drawUMap() {
+  if (!umap) return;
+  if (S.prefs.density) UL.density.addTo(umap); else UL.density.remove();
+  UL.cont.clearLayers(); UL.route.clearLayers(); UL.me.clearLayers();
+  for (const c of S.containers.filter(c => c.active)) {
+    const mk = L.marker([c.lat, c.lon], { icon: containerIcon(c, { sel: ui.route?.c.id === c.id }) }).addTo(UL.cont);
+    mk.bindPopup(`<b>${esc(c.name)}</b><br>${esc(containerMah(c))} Mah. · ${esc(c.street)}<br>Doluluk: ${fmt(c.fill, 1)} / ${fmt(c.cap)} L`);
+  }
+  if (ui.route) {
+    L.polyline(ui.route.line, { color: '#fff', weight: 9, opacity: .9 }).addTo(UL.route);
+    L.polyline(ui.route.line, { color: ui.route.real ? '#0f5c3d' : '#8a948e', weight: 5, dashArray: ui.route.real ? null : '6 8' }).addTo(UL.route);
+  }
+  if (ui.pos) L.marker(ui.pos, { icon: L.divIcon({ className: '', html: '<div class="mepin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(UL.me);
+}
+function setPos(p, mode) {
+  ui.pos = p; ui.posMode = mode; ui.route = null; ui.started = false; ui.session = null;
+  renderTeslim();
+  if (umap) umap.panTo(p);
+}
+function locPill() {
+  const el = $('locpill');
+  if (!ui.pos) { el.className = 'pill none'; el.innerHTML = `<div class="ic">${ICON.pin}</div><div><b>Konum seçilmedi</b><span>Konumunu kullan veya haritaya dokun</span></div>`; return; }
+  const m = mahalleAt(ui.pos);
+  if (m) {
+    const low = S.settings.lowOn && lowParticipation().has(m);
+    el.className = 'pill'; el.innerHTML = `<div class="ic">${ICON.pin}</div><div class="grow"><b>${esc(m)} Mahallesi</b><span>${ui.posMode === 'gps' ? 'GPS konumu' : 'Demo konum · haritaya dokunup taşı'}</span></div>${low ? '<span class="tag oil">+1 bonus</span>' : ''}`;
+  } else {
+    const n = nearestMahalle(ui.pos);
+    el.className = 'pill out'; el.innerHTML = `<div class="ic">${ICON.pin}</div><div><b>Hizmet alanı dışında</b><span>En yakın: ${esc(n.ad)}, ${km(n.d)} uzakta</span></div>`;
+  }
+}
+function renderTeslim() {
+  locPill();
+  const rb = $('ribbon');
+  if (isCamp(S.month)) { rb.style.display = ''; rb.textContent = `${AYLAR[S.month]} kampanyası · teslim puanı ×${fmt(S.settings.campMult, 2)}`; } else rb.style.display = 'none';
+  $('ufab-density').classList.toggle('on', S.prefs.density);
+  const lg = $('ulegend'); lg.innerHTML = legendHtml(); lg.classList.toggle('on', S.prefs.density);
+  const sh = $('usheet');
+  const mah = ui.pos ? mahalleAt(ui.pos) : null;
+  if (!ui.route) {
+    const p = pointsFor(ui.liters, mah, S.month);
+    const parts = [`${p.base} temel`]; if (p.camp) parts.push(`+${p.camp} kampanya`); if (p.low) parts.push(`+${p.low} mahalle bonusu`);
+    sh.innerHTML = `<div class="grab"></div><div class="stack">
+      <h2>Ne kadar yağ getiriyorsun?</h2>
+      <div class="chips">${[0.5, 1, 2, 3, 5].map(l => `<button class="chip ${l === ui.liters ? 'on' : ''}" data-a="liters" data-v="${l}">${fmt(l, 1)}<small>litre</small></button>`).join('')}</div>
+      <div class="seg"><button class="${ui.walking ? 'on' : ''}" data-a="mode" data-v="walk">🚶 Yürüyerek</button><button class="${!ui.walking ? 'on' : ''}" data-a="mode" data-v="car">🚗 Araçla</button></div>
+      <div class="preview"><div><small>Tahmini kazanç</small><b>${p.total} puan</b></div><small style="text-align:right;max-width:58%">${parts.join(' · ')}</small></div>
+      <button class="btn primary" data-a="find" ${ui.busy ? 'disabled' : ''}>${ui.busy ? '<span class="spin"></span> Yol mesafeleri hesaplanıyor…' : 'En yakın uygun konteyneri bul'}</button>
+      <div class="row"><button class="btn ghost sm grow" data-a="gps">⌖ Konumumu kullan</button><button class="btn ghost sm grow" data-a="demo">Demo konum</button></div></div>`;
+  } else {
+    const r = ui.route, c = r.c, ratio = c.fill / c.cap;
+    sh.innerHTML = `<div class="grab"></div><div class="stack">
+      <div class="dest"><div class="grow"><div class="tiny">${ui.started ? 'Yoldasın' : 'En yakın uygun konteyner'}</div><h2 style="margin:2px 0">${esc(c.name)}</h2>
+        <div class="muted">${esc(containerMah(c))} Mah. · ${esc(c.street)}</div></div>
+        <div style="text-align:right"><div class="big">${dk(r.s)}</div><div class="muted">${km(r.m)}</div></div></div>
+      <div><div class="row tiny" style="justify-content:space-between"><span>Doluluk</span><span>${fmt(c.fill, 1)} / ${fmt(c.cap)} L</span></div>
+        <div class="bar ${ratio >= .9 ? 'danger' : ratio >= .7 ? 'warn' : ''}"><i style="width:${ratio * 100}%"></i></div></div>
+      ${r.real ? `<div class="tiny">${r.n} konteyner arasında ${ui.walking ? 'yürüyüş' : 'araç'} yolu mesafesine göre seçildi.</div>` : '<div class="tag warn">Rota servisine ulaşılamadı · kuş uçuşu tahmin gösteriliyor</div>'}
+      ${ui.started
+        ? `<button class="btn oil" data-a="arrived">Konuma geldim · QR okut</button><button class="btn ghost" data-a="stop">Yönlendirmeyi durdur</button>`
+        : `<button class="btn primary" data-a="start">Başlat</button><button class="btn ghost" data-a="cancel">Vazgeç</button>`}
+    </div>`;
+  }
+  // Alt sayfanın yüksekliğine göre düğmeleri yerleştir
+  requestAnimationFrame(() => { const h = sh.offsetHeight; $('ufabs').style.bottom = (h + 12) + 'px'; $('ulegend').style.bottom = (h + 12) + 'px'; });
+  drawUMap();
+}
+async function findRoute() {
+  if (!ui.pos) return toast('Önce konumunu al veya demo konumu seç.');
+  if (!mahalleAt(ui.pos)) { const n = nearestMahalle(ui.pos); return toast(`Konumun hizmet alanı dışında (en yakın ${n.ad}, ${km(n.d)}). Demo konumla deneyebilirsin.`); }
+  const cands = S.containers.filter(c => c.active && c.cap - c.fill >= ui.liters);
+  if (!cands.length) return toast('Bu miktar için yeterli boş yeri olan aktif konteyner yok.');
+  ui.busy = true; renderTeslim();
+  // Sıralı değil paralel sorgu: bekleme süresi en yavaş tek sorgu kadar
+  const res = await Promise.all(cands.map(async c => ({ c, ...(await osrm(ui.walking ? 'foot' : 'car', [ui.pos, [c.lat, c.lon]])) })));
+  ui.busy = false;
+  if (res.some(r => r.real) && res.some(r => !r.real)) { renderTeslim(); return toast('Bazı rotalar alınamadı; eksik veriyle “en yakın” denmez. Tekrar deneyin.'); }
+  res.sort((a, b) => a.m - b.m);
+  ui.route = { ...res[0], n: res.length }; ui.session = Date.now() + '-' + Math.random().toString(36).slice(2);
+  renderTeslim();
+  if (umap) umap.fitBounds(L.latLngBounds([ui.pos, ...ui.route.line]), { paddingTopLeft: [30, 120], paddingBottomRight: [30, $('usheet').offsetHeight + 30] });
+}
+function openQR() {
+  $('overlay').className = 'overlay on';
+  $('overlay').innerHTML = `<div class="full dark"><header><button data-a="close">${ICON.back}</button><b>Konteyner QR kodu</b></header>
+    <p style="padding:0 20px;color:#c9d2cc;margin:0 0 12px">Hazne üzerindeki QR kodu çerçeveye getir. Puan, sonraki ekranda onay verince eklenir.</p>
+    <div class="camera"><div class="frame"><div class="scanline"></div></div></div>
+    <div style="padding:18px 20px 34px"><button class="btn oil" data-a="scan">QR okut (simülasyon)</button></div></div>`;
+}
+function openConfirm() {
+  const r = ui.route, c = r.c, mah = mahalleAt(ui.pos);
+  const p = pointsFor(ui.liters, mah, S.month);
+  $('overlay').innerHTML = `<div class="full"><header><button data-a="close">${ICON.back}</button><b>Teslimi onayla</b></header><div class="content">
+    <div class="card"><div class="tiny">Konteyner</div><h3 style="font-size:20px;margin:2px 0">${esc(c.name)}</h3><div class="muted">${esc(containerMah(c))} Mahallesi · ${esc(c.street)}</div></div>
+    <div class="card"><div class="tiny">Beyanın</div><div style="font-size:30px;font-weight:800;letter-spacing:-.02em">${fmt(ui.liters, 1)} litre</div>
+      <hr class="sep">
+      <div class="kv"><span>Teslim (1 L = 10 puan)</span><b class="pos">+${p.base}</b></div>
+      ${p.camp ? `<div class="kv"><span>${AYLAR[S.month]} kampanyası ×${fmt(S.settings.campMult, 2)}</span><b class="pos">+${p.camp}</b></div>` : ''}
+      ${p.low ? `<div class="kv"><span>Az katılımlı mahalle (${esc(mah)})</span><b class="pos">+${p.low}</b></div>` : ''}
+      <div class="kv"><span><b>Toplam</b></span><b class="pos" style="font-size:16px">+${p.total} puan</b></div></div>
+    <p class="tiny">Admin değerlendirmesinde yağ dışı sıvı tespit edilirse bu teslimden gelen puan geri alınır ve −${S.settings.penalty} ceza uygulanır. Prototipte her QR kabul edilir.</p>
+    <button class="btn primary" data-a="confirm">Onaylıyorum</button></div></div>`;
+}
+function doConfirm() {
+  try {
+    const mah = mahalleAt(ui.pos);
+    const p = confirmDelivery({ session: ui.session, userId: S.meId, containerId: ui.route.c.id, liters: ui.liters, mah, month: S.month });
+    save();
+    const mt = monthTotal(mah);
+    $('overlay').innerHTML = `<div class="full"><div class="content success" style="padding-top:110px">
+      <div class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="pts">+${p ? p.total : 0}</div><div class="muted" style="margin-bottom:22px">puan eklendi · admin onayı bekleniyor</div>
+      <div class="card" style="text-align:left"><div class="tiny">${esc(mah)} Mahallesi · son 30 gün</div><div style="font-size:22px;font-weight:750">${fmt(mt.total, 1)} L</div>
+        <div class="muted">Bu toplamın %${fmt(mt.mine / Math.max(mt.total, .001) * 100)}'i senden.</div></div>
+      <button class="btn primary" data-a="done">Tamam</button></div></div>`;
+    ui.route = null; ui.started = false; ui.session = null;
+  } catch (e) { closeOverlay(); toast(e.message); renderTeslim(); }
+}
+function monthTotal(mah, uid = S.meId) {
+  const from = Date.now() - 30 * DAY; let total = 0, mine = 0;
+  for (const d of S.deliveries) if (d.mah === mah && d.status !== 'rejected' && d.created >= from) { total += d.liters; if (d.userId === uid) mine += d.liters; }
+  return { total, mine };
+}
+
+// ---------- Kullanıcı · Mahalleler (İP-8, İP-9) ----------
+function mahalleStats(days = 90) {
+  const from = Date.now() - days * DAY;
+  const st = Object.fromEntries(MAH.map(m => [m.ad, { m, litre: 0, n: 0, users: new Set() }]));
+  for (const d of S.deliveries) if (d.status !== 'rejected' && d.created >= from && st[d.mah]) { st[d.mah].litre += d.liters; st[d.mah].n++; st[d.mah].users.add(d.userId); }
+  return Object.values(st);
+}
+function myMahalle() {
+  const mine = S.deliveries.filter(d => d.userId === S.meId).sort((a, b) => b.created - a.created)[0];
+  return (ui.pos && mahalleAt(ui.pos)) || mine?.mah || null;
+}
+function renderMahalleler() {
+  const low = lowParticipation();
+  const st = mahalleStats();
+  const val = s => ui.rankMode === 'litre' ? s.litre : s.litre / s.m.alan;
+  st.sort((a, b) => val(b) - val(a) || a.m.ad.localeCompare(b.m.ad, 'tr'));
+  const max = Math.max(...st.map(val), 1);
+  const mine = myMahalle(); const myRank = st.findIndex(s => s.m.ad === mine) + 1;
+  $('t-mahalle').innerHTML = `<div class="ttl">Mahalleler</div><p class="sub">Atık yağını en çok toplayan mahalleler · son 90 gün</p>
+    ${mine ? `<div class="card" style="background:var(--g700);color:#fff"><div style="opacity:.8;font-size:12px">Senin mahallen</div>
+      <div class="row"><div class="grow" style="font-size:20px;font-weight:750">${esc(mine)}</div><div style="font-size:28px;font-weight:800">${myRank}.</div></div>
+      <div style="opacity:.85;font-size:12.5px">${MAH.length} mahalle içinde · ${CLASS_TXT[MAHBY[mine].sinif].toLowerCase()} bölge${low.has(mine) && S.settings.lowOn ? ' · teslimlerine +1 bonus' : ''}</div></div>` : ''}
+    <div class="seg" style="margin-bottom:12px"><button class="${ui.rankMode === 'litre' ? 'on' : ''}" data-a="rank" data-v="litre">Toplam litre</button><button class="${ui.rankMode === 'alan' ? 'on' : ''}" data-a="rank" data-v="alan">km² başına</button></div>
+    <div class="card" style="padding:6px 14px">${st.map((s, i) => `
+      <div class="rank ${i < 3 ? 'top' : ''} ${s.m.ad === mine ? 'me' : ''}"><div class="n">${i + 1}</div>
+        <div class="grow" style="min-width:0"><div class="row" style="gap:6px"><b style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.m.ad)}</b><span class="dot ${s.m.sinif}" title="${CLASS_TXT[s.m.sinif]}"></span>${S.settings.lowOn && low.has(s.m.ad) ? '<span class="tag oil">+1</span>' : ''}</div>
+          <div class="bar oil" style="margin-top:6px"><i style="width:${val(s) / max * 100}%"></i></div></div>
+        <div class="v">${fmt(val(s), 1)}<small>${ui.rankMode === 'litre' ? 'litre' : 'L/km²'}</small></div></div>`).join('')}</div>
+    <p class="tiny"><span class="dot cok"></span> çok · <span class="dot orta"></span> orta · <span class="dot az"></span> az yoğun (NCZ haritası). <span class="tag oil">+1</span> son 30 günde katılımı en düşük mahalleler; buradan yapılan teslime küçük bir bonus eklenir. Sıralama örnek veriyle hesaplanır, reddedilen teslimler sayılmaz.</p>`;
+}
+
+// ---------- Kullanıcı · Etkim (İP-11, İP-10) ----------
+function chartHtml(highlightNow = true) {
+  const max = Math.max(...KG);
+  return `<div class="chart">${KG.map((v, i) => `<div class="col ${isCamp(i) ? 'camp' : ''} ${highlightNow && i === S.month ? 'now' : ''}" title="${AYLAR[i]}: ${v} kg"><i style="height:${v / max * 100}%"></i><span>${AYLAR[i].slice(0, 3)}</span></div>`).join('')}</div>`;
+}
+function renderEtki() {
+  const mine = S.deliveries.filter(d => d.userId === S.meId && d.status !== 'rejected');
+  const L_ = mine.reduce((a, d) => a + d.liters, 0);
+  const pts = userPoints(S.meId);
+  const mah = myMahalle();
+  const mt = mah ? monthTotal(mah) : null;
+  const expected = mah ? KG[S.month] / OIL_KG_PER_L * demand(MAHBY[mah]) / TOTAL_DEMAND : 0;
+  const camp = isCamp(S.month);
+  const next = [...Array(12).keys()].map(k => (S.month + k) % 12).find(m => isCamp(m) && m !== S.month);
+  $('t-etki').innerHTML = `<div class="ttl">Etkim</div><p class="sub">${esc(me().name)} · ${pts} puan</p>
+    <div class="card" style="background:linear-gradient(135deg,var(--g700),var(--g500));color:#fff">
+      <div style="opacity:.8;font-size:12px">Bugüne kadar doğru konteynere götürdüğün</div>
+      <div style="font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1.1">${fmt(L_, 1)} L</div>
+      <div class="row" style="margin-top:10px;gap:18px"><div><b style="font-size:17px">${mine.length}</b><div style="opacity:.8;font-size:11.5px">teslim</div></div>
+        <div><b style="font-size:17px">≈ ${fmt(L_ * .85, 1)} L</b><div style="opacity:.8;font-size:11.5px">biyodizele dönüşebilir*</div></div>
+        <div><b style="font-size:17px">${pts}</b><div style="opacity:.8;font-size:11.5px">puan</div></div></div></div>
+    ${mah ? `<div class="card"><h3>${esc(mah)} Mahallesi · son 30 gün</h3>
+      <div class="row"><div class="grow"><div style="font-size:24px;font-weight:750">${fmt(mt.total, 1)} L</div><div class="muted">Senin payın %${fmt(mt.mine / Math.max(mt.total, .001) * 100)}</div></div>
+        <span class="tag"><span class="dot ${MAHBY[mah].sinif}"></span>${CLASS_TXT[MAHBY[mah].sinif]}</span></div>
+      <div class="bar oil" style="margin:10px 0 4px"><i style="width:${Math.min(100, mt.total / Math.max(expected, .1) * 100)}%"></i></div>
+      <div class="tiny">2025 verisine göre ${AYLAR[S.month]} ayında bu mahalleden beklenen ≈ ${fmt(expected, 1)} L</div></div>` : ''}
+    <div class="card"><div class="row"><h3 class="grow">Mevsimsel kampanyalar</h3>${camp ? '<span class="tag oil">Şu an aktif</span>' : ''}</div>
+      <p class="muted" style="margin:0 0 4px">2025'te toplanan yağ ${S.settings.campMonths.map(m => AYLAR[m]).join(', ')} aylarında ortalamanın çok altında kaldı. Bu aylarda teslim puanı <b>×${fmt(S.settings.campMult, 2)}</b>.</p>
+      ${chartHtml()}
+      <div class="tiny" style="margin-top:6px">${camp ? `${AYLAR[S.month]} kampanyası devam ediyor.` : next != null ? `Sıradaki kampanya: ${AYLAR[next]}.` : ''} Sarı sütunlar kampanya ayları, çerçeveli sütun bu ay.</div></div>
+    <div class="card"><h3>Puanlar nasıl hesaplanır?</h3>
+      <div class="kv"><span>Her litre</span><b>10 puan</b></div>
+      <div class="kv"><span>Kampanya ayında</span><b>×${fmt(S.settings.campMult, 2)}</b></div>
+      <div class="kv"><span>Az katılımlı mahalleden teslim</span><b>+${S.settings.low}</b></div>
+      <div class="kv"><span>Admin “yağ” onayı</span><b class="pos">+${S.settings.bonus}</b></div>
+      <div class="kv"><span>Yağ dışı sıvı</span><b class="neg">puan iadesi ve −${S.settings.penalty}</b></div></div>
+    <p class="tiny">* Yaklaşık dönüşüm oranı (%85) gösterim amaçlıdır; gerçek değer tesis ve yağ kalitesine göre değişir.</p>`;
+}
+
+// ---------- Kullanıcı · Geçmiş ----------
+const STATUS = { pending: ['Değerlendirme bekliyor', 'warn'], accepted: ['Yağ · onaylandı', 'g'], rejected: ['Yağ değil · reddedildi', 'danger'] };
+function deliveryCard(d, admin = false) {
+  const led = S.ledger.filter(l => l.deliveryId === d.id);
+  const u = S.users.find(u => u.id === d.userId);
+  return `<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">${admin ? esc(u.name) + ' · ' : ''}${fmt(d.liters, 1)} L</h3>
+      <div class="tiny">${esc(d.container)} · ${esc(d.cmah)} Mah. · ${dateTxt(d.created)}</div>
+      <div class="tiny">Teslim eden mahallesi: ${esc(d.mah || '—')}</div></div><span class="tag ${STATUS[d.status][1]}">${STATUS[d.status][0]}</span></div>
+    <hr class="sep" style="margin:8px 0">
+    ${led.map(l => `<div class="kv"><span>${LEDGER_TXT[l.kind]}</span><b class="${l.points > 0 ? 'pos' : 'neg'}">${l.points > 0 ? '+' : ''}${l.points}</b></div>`).join('')}
+    ${admin && d.status === 'pending' ? `<div class="row" style="margin-top:10px"><button class="btn primary sm grow" data-a="review" data-id="${d.id}" data-oil="1">✓ Yağ</button><button class="btn danger sm grow" data-a="review" data-id="${d.id}" data-oil="0">✕ Yağ değil</button></div>` : ''}
+    ${d.status !== 'pending' && admin ? `<div class="tiny" style="margin-top:6px">Cihaz kararı: ${d.status === 'accepted' ? 'ACCEPT' : 'REJECT'} · simüle edildi</div>` : ''}</div>`;
+}
+function renderGecmis() {
+  const list = S.deliveries.filter(d => d.userId === S.meId).sort((a, b) => b.created - a.created);
+  $('t-gecmis').innerHTML = `<div class="ttl">Geçmiş</div><p class="sub">${list.length} teslim · ${userPoints(S.meId)} puan</p>${list.map(d => deliveryCard(d)).join('') || '<p class="muted">Henüz teslim yok.</p>'}`;
+}
+
+// ---------- Admin · Özet ----------
+function renderOzet() {
+  const plan = capacityPlan(S.month);
+  const cov = coverage();
+  const pend = S.deliveries.filter(d => d.status === 'pending').length;
+  const week = plan.filter(p => p.status === 'warn' || p.status === 'danger').length;
+  const lastL = S.deliveries.filter(d => d.status !== 'rejected' && d.created > Date.now() - 30 * DAY).reduce((a, d) => a + d.liters, 0);
+  $('a-ozet').innerHTML = `<div class="ttl">Yönetim</div><p class="sub">Yozgat merkez · ${AYLAR[S.month]} ${isCamp(S.month) ? '· <span class="tag oil">kampanya ayı</span>' : ''}</p>
+    <div class="kpis">
+      <button class="kpi" data-a="atab" data-t="teslim" style="text-align:left"><b>${pend}</b><span>değerlendirme bekleyen teslim</span></button>
+      <button class="kpi ${week ? 'alert' : ''}" data-a="atab" data-t="plan" style="text-align:left"><b>${week}</b><span>konteyner bu hafta boşaltılmalı</span></button>
+      <button class="kpi" data-a="atab" data-t="harita" style="text-align:left"><b>%${fmt(cov.pct * 100)}</b><span>talebin 400 m içinde konteyneri var</span></button>
+      <div class="kpi"><b>${fmt(lastL, 1)} L</b><span>son 30 günde toplanan</span></div>
+    </div>
+    <div class="card"><h3>2025 aylık toplama (kg)</h3><div class="tiny">NCZ lejandı · sarı: kampanya ayları · çerçeve: bu ay</div>${chartHtml()}
+      <div class="tiny" style="margin-top:6px">Ortalama ${fmt(KG.reduce((a, b) => a + b) / 12)} kg/ay. Gerekçe: docs/mevsimsel-kampanyalar.md</div></div>
+    <div class="card"><h3>Yerleşim önerisi</h3><p class="muted" style="margin:0 0 8px">Konteynere 400 m'den uzak, talebi en yüksek mahalleler:</p>
+      ${cov.sugg.slice(0, 3).map((r, i) => `<div class="kv"><span><b>${i + 1}.</b> ${esc(r.m.ad)} <span class="dot ${r.m.sinif}"></span></span><span class="muted">${km(r.d)} · talep %${fmt(r.w / TOTAL_DEMAND * 100)}</span></div>`).join('')}
+      <button class="btn soft sm" style="margin-top:10px;width:100%" data-a="atab" data-t="harita">Haritada gör</button></div>
+    <p class="tiny">Talep payı = yoğunluk ağırlığı (çok 3, orta 2, az 1) × mahalle alanı. 2025 tablosunun neyi ölçtüğü teyit edilmeli.</p>`;
+}
+
+// ---------- Admin · Harita (İP-2, İP-4, İP-5, İP-7) ----------
+let amap, AL = {};
+function ensureAMap() {
+  if (!hasL()) { $('amap').innerHTML = '<div class="nomap">Harita kütüphanesi yüklenemedi.</div>'; return; }
+  if (amap) { setTimeout(() => amap.invalidateSize(), 0); return; }
+  amap = baseMap('amap');
+  amap.fitBounds(L.latLngBounds(D.calisma_alani.flat()), { paddingTopLeft: [10, 90], paddingBottomRight: [10, 260] });
+  AL.borders = bordersLayer(true).addTo(amap);
+  AL.density = densityLayer();
+  AL.cover = L.layerGroup(); AL.sugg = L.layerGroup().addTo(amap); AL.route = L.layerGroup().addTo(amap); AL.cont = L.layerGroup().addTo(amap);
+  amap.on('click', e => openContainerEditor(null, [e.latlng.lat, e.latlng.lng]));
+}
+function drawAMap() {
+  if (!amap) return;
+  const t = (layer, on) => on ? layer.addTo(amap) : layer.remove();
+  t(AL.density, ui.amap.density); t(AL.cover, ui.amap.cover); t(AL.sugg, ui.amap.sugg);
+  AL.cont.clearLayers(); AL.cover.clearLayers(); AL.sugg.clearLayers(); AL.route.clearLayers();
+  for (const c of S.containers) {
+    L.marker([c.lat, c.lon], { icon: containerIcon(c) }).addTo(AL.cont).on('click', ev => { L.DomEvent.stopPropagation(ev); openContainerEditor(c); });
+    if (c.active) L.circle([c.lat, c.lon], { radius: WALK_LIMIT_M, color: '#1f8a5b', weight: 1, fillOpacity: .08, interactive: false }).addTo(AL.cover);
+  }
+  coverage().sugg.forEach((r, i) => L.marker(r.m.merkez, { icon: L.divIcon({ className: '', html: `<div class="sug">${i + 1}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] }) })
+    .addTo(AL.sugg).on('click', ev => { L.DomEvent.stopPropagation(ev); openContainerEditor(null, r.m.merkez); }));
+  if (ui.collect) {
+    L.polyline(ui.collect.line, { color: '#16201b', weight: 5, opacity: .85, dashArray: ui.collect.real ? null : '6 8' }).addTo(AL.route);
+    L.marker(DEPOT, { icon: L.divIcon({ className: '', html: '<div class="depot">⌂</div>', iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(AL.route);
+    ui.collect.stops.forEach((c, i) => L.marker([c.lat, c.lon], { icon: L.divIcon({ className: '', html: `<div class="stop">${i + 1}</div>`, iconSize: [24, 24], iconAnchor: [-6, 44] }), interactive: false }).addTo(AL.route));
+  }
+}
+function renderAHarita() {
+  $('amchips').innerHTML = [['density', 'Yoğunluk'], ['sugg', 'Öneriler'], ['cover', '400 m kapsama']]
+    .map(([k, t]) => `<button class="mchip ${ui.amap[k] ? 'on' : ''}" data-a="amchip" data-k="${k}">${t}</button>`).join('') +
+    (ui.collect ? `<button class="mchip on" data-a="clearRoute">Toplama rotası ✕</button>` : '');
+  const lg = $('alegend'); lg.innerHTML = legendHtml(); lg.classList.toggle('on', ui.amap.density);
+  const cov = coverage();
+  $('asheet').innerHTML = `<div class="grab"></div>
+    ${ui.collect ? collectHtml() : `<div class="row"><h2 class="grow" style="margin:0">Konteyner yerleşimi</h2><span class="tag g">kapsama %${fmt(cov.pct * 100)}</span></div>
+    <p class="tiny" style="margin:4px 0 8px">Haritaya dokun: yeni konteyner (mahalle otomatik bulunur). Numaralı halkalar önerilen noktalar.</p>
+    ${cov.sugg.map((r, i) => `<div class="kv" style="align-items:center"><span><b>${i + 1}.</b> ${esc(r.m.ad)} <span class="dot ${r.m.sinif}"></span><br><span class="tiny">en yakın konteyner ${km(r.d)} · talep %${fmt(r.w / TOTAL_DEMAND * 100)}</span></span>
+      <button class="btn soft sm" data-a="addSug" data-ad="${esc(r.m.ad)}">Ekle</button></div>`).join('') || '<p class="muted">Tüm mahalleler 400 m içinde.</p>'}`}`;
+  requestAnimationFrame(() => { $('alegend').style.bottom = ($('asheet').offsetHeight + 12) + 'px'; });
+  drawAMap();
+}
+function openContainerEditor(c, p) {
+  const pos = c ? [c.lat, c.lon] : p;
+  const mah = mahalleAt(pos);
+  if (!c && !mah) { const n = nearestMahalle(pos); return toast(`Bu nokta çalışma alanı dışında (en yakın ${n.ad}, ${km(n.d)}).`); }
+  $('overlay').className = 'overlay on';
+  $('overlay').innerHTML = `<div class="scrim" data-a="close"></div><div class="dialog"><div class="grab"></div>
+    <h2 style="margin:4px 0 12px">${c ? 'Konteyneri düzenle' : 'Yeni konteyner'}</h2>
+    <label class="field"><span>Ad</span><input id="f-name" value="${esc(c ? c.name : 'Konteynır ' + String.fromCharCode(64 + S.nextC))}"></label>
+    <label class="field"><span>Mahalle · konumdan otomatik</span><input readonly value="${esc(mah || 'Çalışma alanı dışında')}"></label>
+    <label class="field"><span>Sokak / tarif</span><input id="f-street" value="${esc(c ? c.street : '')}" placeholder="Örn. cami yanı"></label>
+    <div class="row"><label class="field grow"><span>Kapasite (L)</span><input id="f-cap" type="number" min="1" value="${c ? c.cap : 100}"></label>
+      <label class="field grow"><span>Doluluk (L)</span><input id="f-fill" type="number" min="0" value="${c ? c.fill : 0}"></label></div>
+    ${c ? `<button class="switch ${c.active ? 'on' : ''}" style="width:100%" data-a="toggleActive" id="f-active"><span>Aktif</span><i></i></button>` : ''}
+    <button class="btn primary" style="margin-top:8px" data-a="saveC" data-id="${c ? c.id : ''}" data-lat="${pos[0]}" data-lon="${pos[1]}">Kaydet</button></div>`;
+}
+function collectHtml() {
+  const r = ui.collect;
+  return `<div class="row"><h2 class="grow" style="margin:0">Toplama rotası</h2><span class="tag">${km(r.m)} · ${dk(r.s)}</span></div>
+    ${r.real ? '' : '<div class="tag warn" style="margin:6px 0">Rota servisine ulaşılamadı · kuş uçuşu</div>'}
+    <p class="tiny" style="margin:4px 0 8px">Çıkış noktası (varsayım) → ${r.stops.length} durak → dönüş</p>
+    ${r.stops.map((c, i) => `<div class="kv" style="align-items:center"><span><b>${i + 1}.</b> ${esc(c.name)} · ${esc(containerMah(c))}<br><span class="tiny">${fmt(c.fill, 1)} / ${fmt(c.cap)} L</span></span>
+      <button class="btn soft sm" data-a="emptied" data-id="${c.id}">Boşaltıldı</button></div>`).join('')}`;
+}
+async function buildCollectRoute() {
+  const plan = capacityPlan(ui.planMonth ?? S.month).filter(p => p.status === 'warn' || p.status === 'danger');
+  if (!plan.length) return toast('Bu hafta boşaltılması gereken konteyner yok.');
+  // En yakın komşu sıralaması
+  let cur = DEPOT; const left = plan.map(p => p.c); const stops = [];
+  while (left.length) { left.sort((a, b) => dist(cur, [a.lat, a.lon]) - dist(cur, [b.lat, b.lon])); const n = left.shift(); stops.push(n); cur = [n.lat, n.lon]; }
+  toast('Rota hesaplanıyor…');
+  const r = await osrm('car', [DEPOT, ...stops.map(c => [c.lat, c.lon]), DEPOT]);
+  ui.collect = { ...r, stops };
+  setATab('harita');
+  if (amap) amap.fitBounds(L.latLngBounds(r.line), { paddingTopLeft: [30, 100], paddingBottomRight: [30, $('asheet').offsetHeight + 30] });
+}
+
+// ---------- Admin · Plan (İP-3) ----------
+function renderPlan() {
+  const m = ui.planMonth ?? S.month;
+  const plan = capacityPlan(m);
+  const tag = { danger: ['Acil', 'danger'], warn: ['Bu hafta', 'warn'], ok: ['Normal', 'g'], off: ['Pasif', ''] };
+  const dtfTxt = d => d === Infinity ? '—' : d < 1 ? '1 günden az' : `≈ ${fmt(d)} gün`;
+  $('a-plan').innerHTML = `<div class="ttl">Boşaltma planı</div><p class="sub">Yoğunluk ve 2025 aylık verisine göre tahmini dolma hızı</p>
+    <div class="chips" style="margin-bottom:12px">${AYLAR.map((a, i) => `<button class="chip ${i === m ? 'on' : ''}" style="min-width:auto;padding:8px 10px;font-size:12.5px" data-a="planMonth" data-m="${i}">${a.slice(0, 3)}</button>`).join('')}</div>
+    <div class="card" style="padding:12px 14px"><div class="row"><div class="grow"><b>${AYLAR[m]}</b> <span class="muted">· şehir geneli ≈ ${fmt(KG[m] / OIL_KG_PER_L)} L/ay</span></div>${isCamp(m) ? '<span class="tag oil">kampanya</span>' : ''}</div></div>
+    ${plan.map(p => `<div class="card"><div class="row"><div class="grow"><h3 style="margin:0">${esc(p.c.name)}</h3><div class="tiny">${esc(containerMah(p.c))} Mah. · talep payı %${fmt(p.sh * 100)}</div></div><span class="tag ${tag[p.status][1]}">${tag[p.status][0]}</span></div>
+      <div class="bar ${p.status === 'danger' ? 'danger' : p.status === 'warn' ? 'warn' : ''}" style="margin:10px 0 6px"><i style="width:${p.ratio * 100}%"></i></div>
+      <div class="row tiny" style="justify-content:space-between"><span>${fmt(p.c.fill, 1)} / ${fmt(p.c.cap)} L</span><span>günde ≈ ${fmt(p.rate, 1)} L · dolmasına ${dtfTxt(p.dtf)}</span></div></div>`).join('')}
+    <button class="btn primary" data-a="buildRoute">Toplama rotası oluştur</button>
+    <p class="tiny">Her mahalle en yakın aktif konteynere atanır; şehir toplamı talep payına göre bölünür (yağ ≈ ${OIL_KG_PER_L} kg/L). Doluluk %70 veya 7 günden az kalırsa “bu hafta”, %90 veya 3 günden az kalırsa “acil”. Sensör verisi geldiğinde tahmin yerine ölçüm kullanılır.</p>`;
+}
+
+// ---------- Admin · Teslimler, Ayarlar ----------
+function renderATeslim() {
+  const list = [...S.deliveries].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.created - a.created).slice(0, 40);
+  $('a-teslim').innerHTML = `<div class="ttl">Teslimler</div><p class="sub">Yağ onayı +${S.settings.bonus} · yağ değil: puan iadesi ve −${S.settings.penalty}</p>${list.map(d => deliveryCard(d, true)).join('')}`;
+}
+function renderAyar() {
+  const st = S.settings;
+  $('a-ayar').innerHTML = `<div class="ttl">Ayarlar</div><p class="sub">Yeni değerler yalnızca sonraki işlemlerde kullanılır.</p>
+    <div class="card"><h3>Admin kararı</h3>
+      <div class="row"><label class="field grow"><span>Yağ onay bonusu</span><input id="s-bonus" type="number" min="0" value="${st.bonus}"></label>
+      <label class="field grow"><span>Yağ değil cezası</span><input id="s-penalty" type="number" min="0" value="${st.penalty}"></label></div></div>
+    <div class="card"><h3>Az katılımlı mahalle bonusu</h3><p class="tiny" style="margin:0 0 6px">Son 30 günde teslim sayısı en düşük üçte birlik mahallelerden yapılan teslime eklenir. Küçük tutulması önerilir.</p>
+      <button class="switch ${st.lowOn ? 'on' : ''}" style="width:100%" data-a="toggleLow"><span>Açık</span><i></i></button>
+      <label class="field"><span>Bonus (puan)</span><select id="s-low">${[1, 2, 3].map(v => `<option ${v === st.low ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <div class="tiny">Şu an: ${[...lowParticipation()].join(', ')}</div></div>
+    <div class="card"><h3>Mevsimsel kampanya</h3><p class="tiny" style="margin:0 0 8px">Öneri: 2025 ortalamasının %60'ının altındaki aylar (Ağustos, Eylül, Kasım, Aralık).</p>
+      <div class="mgrid">${AYLAR.map((a, i) => `<button class="${st.campMonths.includes(i) ? 'on' : ''}" data-a="campMonth" data-m="${i}">${a.slice(0, 3)}</button>`).join('')}</div>
+      <label class="field" style="margin-top:12px"><span>Teslim puanı çarpanı</span><select id="s-mult">${[1.25, 1.5, 2].map(v => `<option value="${v}" ${v === st.campMult ? 'selected' : ''}>×${fmt(v, 2)}</option>`).join('')}</select></label></div>
+    <button class="btn primary" data-a="saveSettings">Kaydet</button>`;
+}
+
+// ---------- Kaplama ----------
+function closeOverlay() { $('overlay').className = 'overlay'; $('overlay').innerHTML = ''; }
+
+// ---------- Eylemler ----------
+const A = {
+  role: d => setRole(d.r),
+  logout: () => setRole(null),
+  reset: () => { localStorage.removeItem(KEY); seed(); Object.assign(ui, { pos: null, route: null, started: false, collect: null, planMonth: null }); initPanel(); setRole(ui.role); toast('Örnek veriler yeniden oluşturuldu.'); },
+  utab: d => { closeOverlay(); setUTab(d.t); },
+  atab: d => { closeOverlay(); setATab(d.t); },
+  liters: d => { ui.liters = +d.v; ui.route = null; ui.started = false; renderTeslim(); },
+  mode: d => { ui.walking = d.v === 'walk'; ui.route = null; ui.started = false; renderTeslim(); },
+  density: () => { S.prefs.density = !S.prefs.density; save(); renderTeslim(); },
+  recenter: () => { if (umap) umap.setView(ui.pos || CENTER, 15); },
+  demo: () => setPos(DEMO, 'demo'),
+  gps: () => {
+    if (!navigator.geolocation) return toast('Tarayıcı konum desteklemiyor.');
+    toast('Konum alınıyor…');
+    navigator.geolocation.getCurrentPosition(p => setPos([p.coords.latitude, p.coords.longitude], 'gps'), () => toast('Konum izni verilmedi. Demo konumu kullanabilirsin.'), { timeout: 15000, enableHighAccuracy: true });
+  },
+  find: () => findRoute(),
+  start: () => { ui.started = true; renderTeslim(); },
+  stop: () => { ui.started = false; renderTeslim(); },
+  cancel: () => { ui.route = null; renderTeslim(); },
+  arrived: () => openQR(),
+  scan: () => openConfirm(),
+  confirm: () => doConfirm(),
+  done: () => { closeOverlay(); renderTeslim(); },
+  close: () => closeOverlay(),
+  rank: d => { ui.rankMode = d.v; renderMahalleler(); },
+  review: d => {
+    const was = S.deliveries.find(x => x.id === d.id)?.status;
+    review(S.meId, d.id, d.oil === '1'); save(); setATab('teslim');
+    if (was === 'pending') toast(d.oil === '1' ? 'Yağ olarak onaylandı · ACCEPT (simüle)' : 'Reddedildi · puan iadesi ve ceza');
+  },
+  amchip: d => { ui.amap[d.k] = !ui.amap[d.k]; renderAHarita(); },
+  clearRoute: () => { ui.collect = null; renderAHarita(); },
+  addSug: d => openContainerEditor(null, MAHBY[d.ad].merkez),
+  toggleActive: (d, el) => el.classList.toggle('on'),
+  saveC: d => {
+    const cap = +$('f-cap').value, fill = +$('f-fill').value;
+    if (!(cap > 0) || fill < 0 || fill > cap) return toast('Doluluk 0 ile kapasite arasında olmalı.');
+    const row = { name: $('f-name').value.trim() || 'Konteyner', street: $('f-street').value.trim() || '—', cap, fill, lat: +d.lat, lon: +d.lon };
+    if (d.id) Object.assign(S.containers.find(c => c.id === +d.id), row, { active: $('f-active').classList.contains('on') });
+    else S.containers.push({ id: S.nextC++, active: true, ...row });
+    save(); closeOverlay(); renderAHarita(); toast(`${row.name} kaydedildi · ${mahalleAt([row.lat, row.lon])} Mah.`);
+  },
+  planMonth: d => { ui.planMonth = +d.m; renderPlan(); },
+  buildRoute: () => buildCollectRoute(),
+  emptied: d => {
+    const c = S.containers.find(c => c.id === +d.id); c.fill = 0;
+    ui.collect.stops = ui.collect.stops.filter(s => s.id !== c.id); if (!ui.collect.stops.length) ui.collect = null;
+    save(); renderAHarita(); toast(`${c.name} boşaltıldı.`);
+  },
+  toggleLow: (d, el) => el.classList.toggle('on'),
+  campMonth: (d, el) => el.classList.toggle('on'),
+  saveSettings: () => {
+    const b = +$('s-bonus').value, p = +$('s-penalty').value;
+    if (b < 0 || p < 0) return toast('Puan değerleri negatif olamaz.');
+    Object.assign(S.settings, { bonus: b, penalty: p, low: +$('s-low').value, lowOn: document.querySelector('[data-a=toggleLow]').classList.contains('on'),
+      campMonths: [...document.querySelectorAll('[data-a=campMonth].on')].map(x => +x.dataset.m), campMult: +$('s-mult').value });
+    save(); renderAyar(); toast('Ayarlar kaydedildi.');
+  },
+  go: d => WP[+d.i].go(),
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const f = A[el.dataset.a]; if (f) { e.preventDefault(); f(el.dataset, el); }
+});
+
+// ---------- Yan panel: iş paketleri ----------
+const WP = [
+  ['İP-2', 'Konteyner yerleşim önerisi', 'Admin › Harita', () => { setRole('admin'); setATab('harita'); }],
+  ['İP-3', 'Kapasite ve boşaltma planı', 'Admin › Plan', () => { setRole('admin'); setATab('plan'); }],
+  ['İP-4', 'Toplama rotası', 'Admin › Plan › Toplama rotası', () => { setRole('admin'); buildCollectRoute(); }],
+  ['İP-5', 'Otomatik mahalle bulma', 'Kullanıcı üst kartı · Admin yeni konteyner', () => { setRole('user'); setUTab('teslim'); if (!ui.pos) setPos(DEMO, 'demo'); }],
+  ['İP-6', 'Gerçek çalışma alanı kontrolü', 'Kullanıcı › Teslim (alan dışı nokta)', () => { setRole('user'); setUTab('teslim'); setPos([39.835, 34.84], 'demo'); }],
+  ['İP-7', 'Açılır/kapanır yoğunluk katmanı', 'Teslim haritası › katman düğmesi', () => { setRole('user'); setUTab('teslim'); S.prefs.density = true; save(); renderTeslim(); }],
+  ['İP-8', 'Mahalle sıralaması', 'Kullanıcı › Mahalleler', () => { setRole('user'); setUTab('mahalle'); }],
+  ['İP-9', 'Az katılımlı mahalle +1', 'Mahalleler · Teslim önizlemesi · Ayarlar', () => { setRole('user'); setUTab('mahalle'); }],
+  ['İP-10', 'Mevsimsel kampanyalar', 'Kullanıcı › Etkim · Admin › Ayarlar', () => { setRole('user'); setUTab('etki'); }],
+  ['İP-11', 'Etki kartı', 'Kullanıcı › Etkim', () => { setRole('user'); setUTab('etki'); }],
+].map(([k, t, w, go]) => ({ k, t, w, go }));
+function initPanel() {
+  $('wplist').innerHTML = WP.map((w, i) => `<div class="wp"><b>${w.k}</b><div>${w.t}<small>${w.w}</small></div><button data-a="go" data-i="${i}">Göster</button></div>`).join('');
+  const sel = $('simMonth');
+  sel.innerHTML = AYLAR.map((a, i) => `<option value="${i}" ${i === S.month ? 'selected' : ''}>${a}${isCamp(i) ? ' · kampanya' : ''}</option>`).join('');
+  sel.onchange = () => { S.month = +sel.value; save(); setRole(ui.role); };
+}
+
+load();
+initPanel();
+setRole(null);
+</script>
+</body>
+</html>

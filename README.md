@@ -2,6 +2,26 @@
 
 Yozgat için atık yağ toplama **Android prototipi**. Flutter + SQLite ile tek telefonda çalışır. Kullanıcı ve admin hesapları aynı yerel veriyi kullanır; sunucu veya cihaz bağlantısı yoktur.
 
+Mahalle sınırları, yoğunluk sınıfları ve 2025 aylık toplama verisi **Yozgat Bozok
+Üniversitesi Şehir ve Bölge Planlama Bölümü öğrencisi Sudenur Ceyhan**'ın
+hazırladığı Yozgat merkez yoğunluk haritasından alınmıştır. Orijinal dosya ve
+türetilmiş veriler: [veri/ncz/](veri/ncz/README.md).
+
+## Bu dalda gelenler (harita verisi ve Morning Bliss arayüzü)
+
+- **Yeni arayüz:** Morning Bliss · Buz teması; ipek şerit animasyonları,
+  harita öncelikli teslim ekranı, yüzen alt menü. HTML prototipi ve tasarım
+  denemeleri: [prototype/](prototype/README.md).
+- **Otomatik mahalle ve gerçek hizmet alanı:** Konum ve konteynır mahallesi
+  24 mahalle sınırından bulunur; dikdörtgen yerine sınırlar kullanılır.
+- **Açılır/kapanır yoğunluk katmanı**, **mahalle sıralaması**, **etki kartı**.
+- **Az katılımlı mahalle bonusu (+1)** ve **mevsimsel kampanya** (Ağustos,
+  Eylül, Kasım, Aralık; teslim puanı ×1,5). Gerekçe:
+  [docs/mevsimsel-kampanyalar.md](docs/mevsimsel-kampanyalar.md).
+- **Admin:** yerleşim önerisi (400 m kapsama), boşaltma planı, toplama rotası,
+  kampanya ve bonus ayarları.
+- Veritabanı sürüm 2'ye yükseltilir; eski kurulumların verisi korunur.
+
 ## Android'e kurulum
 
 İlk herkese açık test sürümü: [v0.1.0-beta.1](https://github.com/minitheguitarist/aytos/releases/tag/v0.1.0-beta.1).
@@ -93,6 +113,22 @@ Kod düzeni:
 - `lib/user_home.dart`: kullanıcı haritası, canlı konum, QR, teslim, sıralama ve geçmiş.
 - `lib/admin_home.dart`: konteynırlar, sıvı değerlendirmesi ve puan ayarları.
 - `lib/map_view.dart`: ortak OSM haritası ve atıf.
+- `lib/geo.dart`: mahalle verisi, nokta-poligon araması, kapsama ve boşaltma planı.
+- `lib/ui.dart`: Morning Bliss · Buz teması, ipek şerit çizimi ve ortak bileşenler.
+- `assets/yozgat.json`: `prototype/tools/ncz_to_app.py` ile üretilen mahalle veri paketi.
+
+## Telefonda akıcılık için yapılanlar
+
+- Arka plan bulanıklığı (BackdropFilter) kullanılmaz; "cam" yüzeyler yarı saydam
+  düz renktir. Android'de en pahalı efekt budur.
+- İpek şerit animasyonu kendi `RepaintBoundary`'si içinde çizilir; yalnızca o
+  katman yeniden boyanır. Görünmeyen sekmelerde (`TickerMode`) ve "hareketi
+  azalt" açıkken durur.
+- Harita poligonları bir kez oluşturulup önbelleğe alınır; harita döndürme
+  kapalıdır, sekmeler arasında harita yeniden kurulmaz (`IndexedStack`).
+- Rota adayları sırayla değil paralel sorgulanır (en kötü bekleme 45 sn yerine
+  15 sn); HTTP bağlantısı yeniden kullanılır.
+- Mahalle istatistikleri tek SQL sorgusuyla, indeksli alanlardan hesaplanır.
 
 ## Doğrulama
 
