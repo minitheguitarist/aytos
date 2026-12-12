@@ -7,6 +7,19 @@ Mahalle sınırları, yoğunluk sınıfları ve 2025 aylık toplama verisi **Yoz
 hazırladığı Yozgat merkez yoğunluk haritasından alınmıştır. Orijinal dosya ve
 türetilmiş veriler: [veri/ncz/](veri/ncz/README.md).
 
+## Tanıtım ve tasarım dosyaları
+
+| Ne | Nerede | Nasıl açılır |
+| --- | --- | --- |
+| Tanıtım sunumu (9 slayt) | [docs/tanitim/](docs/tanitim/) | `docs/tanitim/index.html` tarayıcıda; ← → gezinme, N notlar, PDF düğmesi |
+| Uygulama ekranları ve prototip sitesi | [prototype/](prototype/README.md) | `mevcut.html` (eski ekranlar), `index.html` (yeni arayüz), `morning-bliss.html` (tema) |
+| Logo ve adaylar | [prototype/logo/](prototype/logo/) | `index.html` karşılaştırma; seçilen: `5-a-harfi.svg` |
+| Mahalle verisi (NCZ) | [veri/ncz/](veri/ncz/README.md) | Kaynak ve türetilmiş dosyalar |
+
+Sayfalar internetten font, harita döşemesi ve rota çeker; yerelde açmak için
+proje kökünde `python3 -m http.server` çalıştırıp
+`http://localhost:8000/docs/tanitim/` adresine gidilebilir.
+
 ## Bu dalda gelenler (harita verisi ve Morning Bliss arayüzü)
 
 - **Yeni arayüz:** Morning Bliss · Buz teması; ipek şerit animasyonları,

@@ -1,0 +1,322 @@
+<!doctype html>
+<!-- Otomatik üretildi: prototype/tools/build_deck.py. Slaytları docs/tanitim/slaytlar altında düzenleyin. -->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aytos · Yozgat atık yağ toplama</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..800&display=swap">
+<style>
+/* ---- Sunum kabuğu ---- */
+html, body { margin: 0; height: 100%; background: #0F1530; overflow: hidden; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#stage > section { position: absolute; inset: 0; width: 1920px; height: 1080px; box-sizing: border-box; overflow: hidden; display: none; }
+#stage > section.on { display: block; }
+section > aside { display: none; }
+#hud { position: fixed; right: 18px; bottom: 14px; display: flex; gap: 8px; align-items: center; font: 600 13px/1 system-ui, sans-serif; color: #C9D6F2; z-index: 10; opacity: .75; }
+#hud button { border: 0; border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,.12); color: #fff; font: inherit; cursor: pointer; }
+#notes { position: fixed; left: 18px; right: 18px; bottom: 56px; max-height: 30vh; overflow: auto; background: rgba(15,21,48,.92); color: #E6ECFA; border-radius: 16px; padding: 16px 20px; font: 15px/1.5 system-ui, sans-serif; display: none; z-index: 10; }
+#notes.on { display: block; }
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  html, body { overflow: visible; height: auto; background: none; }
+  #hud, #notes { display: none !important; }
+  #stage { position: static; transform: none !important; width: 1920px; height: auto; }
+  #stage > section { position: relative; display: block !important; page-break-after: always; break-after: page; }
+  #stage * { animation: none !important; }
+}
+/* ---- Slayt stilleri (deck.css) ---- */
+:root {
+  --ink: #1D2742;
+  --ink2: #4E5A78;
+  --paper: #F6F9FF;
+  --mist: #EDF2FB;
+  --blue: #3F6CD8;
+  --sky: #A8C5F5;
+  --peach: #F4B183;
+}
+body { font-family: 'Manrope', Arial, sans-serif; color: #1D2742; }
+section { padding: 128px; background: #EDF2FB; color: #1D2742; }
+section.paper { background: #F6F9FF; }
+section.night { background: #1D2742; color: #F6F9FF; }
+
+.silk { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+
+h1 { font-size: 120px; font-weight: 800; letter-spacing: -4px; line-height: 1.0; margin: 0; }
+h2 { font-size: 72px; font-weight: 800; letter-spacing: -2px; line-height: 1.08; margin: 0; }
+h3 { font-size: 32px; font-weight: 800; line-height: 1.2; margin: 0; }
+p { font-size: 32px; line-height: 1.4; margin: 0; }
+.eyebrow { font-size: 24px; font-weight: 800; letter-spacing: 3px; color: #3F6CD8; }
+.lead { font-size: 44px; line-height: 1.25; font-weight: 600; color: #1D2742; }
+.body { font-size: 32px; color: #4E5A78; }
+.small { font-size: 24px; color: #4E5A78; }
+.night .small { color: #C9D6F2; }
+.night .lead { color: #F6F9FF; }
+.night .eyebrow { color: #A8C5F5; }
+
+.cols { display: flex; flex-direction: row; gap: 96px; align-items: center; height: 824px; }
+.col { flex: 1; display: flex; flex-direction: column; gap: 32px; }
+.stack { display: flex; flex-direction: column; gap: 24px; }
+
+.phone { background: #FBFCFF; padding: 12px; border-radius: 56px; box-shadow: 0 40px 80px -30px rgba(40,60,140,0.45), 0 4px 12px rgba(40,60,140,0.10); }
+.phone img { display: block; border-radius: 44px; object-fit: cover; }
+.phones { display: flex; flex-direction: row; gap: 48px; align-items: flex-start; }
+
+.card { background: #FBFCFF; border-radius: 28px; padding: 32px 36px; box-shadow: 0 20px 40px -24px rgba(40,60,140,0.35); display: flex; flex-direction: column; gap: 10px; }
+.card .num { font-size: 72px; font-weight: 800; letter-spacing: -2px; color: #3F6CD8; line-height: 1.0; }
+.card .body { font-size: 24px; }
+
+.step { display: flex; flex-direction: column; gap: 20px; align-items: flex-start; width: 470px; }
+.step .tag { font-size: 24px; font-weight: 800; color: #FBFCFF; background: #3F6CD8; border-radius: 999px; padding: 6px 22px; }
+
+.bars { display: flex; flex-direction: row; gap: 20px; align-items: flex-end; height: 470px; }
+.bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bar .v { font-size: 24px; font-weight: 700; color: #4E5A78; }
+.bar .b { width: 100%; border-radius: 16px 16px 6px 6px; background: #A8C5F5; }
+.bar .b.camp { background: #F4B183; }
+.bar .m { font-size: 24px; font-weight: 700; color: #4E5A78; }
+
+table.rules { font-size: 32px; color: #1D2742; width: 1100px; }
+
+.rise { animation: rise 700ms cubic-bezier(.2,.8,.2,1) both; }
+.d1 { animation-delay: 120ms; } .d2 { animation-delay: 240ms; } .d3 { animation-delay: 360ms; } .d4 { animation-delay: 480ms; }
+@keyframes rise { from { opacity: 0; transform: translate(0px, 28px); } to { opacity: 1; transform: translate(0px, 0px); } }
+.float { animation: floatin 1000ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes floatin { from { opacity: 0; transform: translate(60px, 0px) rotate(3deg); } to { opacity: 1; transform: translate(0px, 0px) rotate(0deg); } }
+.grow { animation: grow 900ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes grow { from { opacity: 0; transform: translate(0px, 40px); } to { opacity: 1; transform: translate(0px, 0px); } }
+
+</style>
+</head>
+<body>
+<div id="stage">
+<section id="cover" data-transition="fade">
+<svg class="silk" viewBox="0 0 1920 1080" width="1920" height="1080" aria-label="Mavi ipek şeritlerden oluşan arka plan">
+<defs>
+<linearGradient id="cA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6F9FF"/><stop offset="0.5" stop-color="#A8C5F5"/><stop offset="1" stop-color="#4F7FE0"/></linearGradient>
+<linearGradient id="cB" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2C5CCF" stop-opacity="0.85"/><stop offset="0.6" stop-color="#7BA4F0" stop-opacity="0.7"/><stop offset="1" stop-color="#DCE9FD" stop-opacity="0.95"/></linearGradient>
+<radialGradient id="cD" cx="0.35" cy="0.3" r="0.7"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/><stop offset="0.6" stop-color="#7BA4F0" stop-opacity="0.55"/><stop offset="1" stop-color="#2C5CCF" stop-opacity="0.8"/></radialGradient>
+<filter id="cF"><feGaussianBlur stdDeviation="30"/></filter>
+</defs>
+<rect width="1920" height="1080" fill="#EDF2FB"/>
+<path d="M-100 820 C 240 560, 720 1120, 1250 700 S 1820 260, 2020 420 L 2020 760 C 1820 560, 1580 1000, 1200 990 S 290 900, -100 1120 Z" fill="url(#cA)" filter="url(#cF)" opacity="0.8"/>
+<path d="M-100 900 C 240 650, 720 1150, 1250 760 S 1820 300, 2020 470 L 2020 640 C 1820 520, 1580 940, 1200 940 S 290 900, -100 1060 Z" fill="url(#cA)"><animate attributeName="d" dur="16s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" values="M-100 900 C 240 650, 720 1150, 1250 760 S 1820 300, 2020 470 L 2020 640 C 1820 520, 1580 940, 1200 940 S 290 900, -100 1060 Z;M-100 870 C 260 700, 700 1080, 1260 800 S 1800 340, 2020 430 L 2020 610 C 1800 560, 1600 980, 1210 980 S 300 940, -100 1040 Z;M-100 900 C 240 650, 720 1150, 1250 760 S 1820 300, 2020 470 L 2020 640 C 1820 520, 1580 940, 1200 940 S 290 900, -100 1060 Z"/></path>
+<path d="M700 1180 C 900 800, 1200 700, 1450 520 S 1850 180, 2020 120 L 2020 300 C 1850 380, 1650 640, 1500 760 S 1100 1000, 950 1180 Z" fill="url(#cB)"/>
+<path d="M700 1180 C 900 800, 1200 700, 1450 520 S 1850 180, 2020 120" fill="none" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="4"/>
+<path d="M1540 70 C 1800 90, 1900 400, 1680 590 C 1520 740, 1320 560, 1380 400 C 1430 280, 1320 60, 1540 70 Z" fill="url(#cD)" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="4"/>
+</svg>
+<div class="cols">
+<div class="col">
+<p class="eyebrow rise">YOZGAT · ATIK YAĞ TOPLAMA</p>
+<h1 class="rise d1">aytos</h1>
+<p class="lead rise d2">Atık yağını doğru konteynere götür, mahallene ve Yozgat’a katkı sağla.</p>
+<p class="small rise d3">Android beta · v0.2.0-beta.2</p>
+</div>
+<div class="phone float"><img src="img/giris.jpg" alt="aytos giriş ekranı" style="width:340px;height:736px"></div>
+</div>
+<aside>aytos, Yozgat’ta evlerden çıkan atık kızartma yağını doğru toplama noktasına yönlendiren bir mobil uygulama. Bu sunum uygulamanın yeni arayüzünü ve mahalle verisiyle gelen özelliklerini anlatıyor.</aside>
+</section>
+
+<section id="sorun" class="paper" data-transition="fade">
+<div class="stack" style="gap:56px">
+<div class="stack">
+<p class="eyebrow rise">SORUN</p>
+<h2 class="rise d1">Atık yağın yolu belirsiz</h2>
+<p class="body rise d2" style="width:1300px">Toplama noktası uzak ya da bilinmiyorsa kızartma yağı lavaboya gider: tesisatı tıkar, suyu kirletir. Yozgat’ta toplama da yıl boyunca dengesiz.</p>
+</div>
+<div style="display:flex;gap:40px">
+<div class="card rise d2" style="flex:1"><p class="num">4.913 kg</p><p class="body">2025’te Yozgat merkezde toplanan yağ (aylık tablo toplamı)</p></div>
+<div class="card rise d3" style="flex:1"><p class="num">750 → 145</p><p class="body">Ocak ile Eylül arasında aylık toplama (kg): beş kattan fazla düşüş</p></div>
+<div class="card rise d4" style="flex:1"><p class="num">24</p><p class="body">mahalle, üç yoğunluk sınıfıyla haritalandı</p></div>
+</div>
+<p class="small rise d4">Kaynak: Sudenur Ceyhan, Yozgat Bozok Üniversitesi Şehir ve Bölge Planlama Bölümü · Yozgat merkez yoğunluk haritası, 2025</p>
+</div>
+<aside>Rakamların hepsi Sudenur Ceyhan’ın hazırladığı haritanın lejantındaki 2025 tablosundan. Toplama kışın ve baharda yüksek, yaz sonunda ve yıl sonunda çok düşük.</aside>
+</section>
+
+<section id="nasil" data-transition="fade">
+<div class="stack" style="gap:40px">
+<div class="stack" style="gap:12px">
+<p class="eyebrow rise">NASIL ÇALIŞIR</p>
+<h2 class="rise d1">Üç adımda teslim</h2>
+</div>
+<div style="display:flex;gap:64px;justify-content:space-between">
+<div class="step rise d1">
+<div class="phone"><img src="img/teslim.jpg" alt="Miktar seçme ve yoğunluk katmanı açık harita ekranı" style="width:217px;height:470px"></div>
+<p class="tag">1 · Miktarı seç</p>
+<p class="small">Litre ve yürüyüş ya da araç seçilir; kazanılacak puan önceden görünür.</p>
+</div>
+<div class="step rise d2">
+<div class="phone"><img src="img/rota.jpg" alt="En yakın uygun konteynere rota ekranı" style="width:217px;height:470px"></div>
+<p class="tag">2 · Konteynere git</p>
+<p class="small">Boş yeri yeten konteynerler arasından gerçek yol mesafesine göre en yakını seçilir.</p>
+</div>
+<div class="step rise d3">
+<div class="phone"><img src="img/basari.jpg" alt="Teslim sonrası puan eklendi ekranı" style="width:217px;height:470px"></div>
+<p class="tag">3 · QR okut, onayla</p>
+<p class="small">Teslim ve puan tek işlemde kaydedilir; aynı teslim ikinci kez puan üretmez.</p>
+</div>
+</div>
+</div>
+<aside>Kullanıcı yalnızca miktarı seçer. Uygulama hizmet alanını ve mahalleyi konumdan bulur, en yakın uygun konteyneri yol mesafesine göre seçer. Konteynerdeki QR okutulup onaylanınca puan eklenir.</aside>
+</section>
+
+<section id="veri" class="paper" data-transition="fade">
+<div class="cols">
+<div class="col">
+<p class="eyebrow rise">MAHALLE VERİSİ</p>
+<h2 class="rise d1">Mahalle mahalle Yozgat</h2>
+<p class="body rise d2">Uygulamanın temelinde Yozgat Bozok Üniversitesi Şehir ve Bölge Planlama Bölümü öğrencisi Sudenur Ceyhan’ın hazırladığı yoğunluk haritası var.</p>
+<div class="stack rise d3" style="gap:20px">
+<div class="card"><h3>Otomatik mahalle</h3><p class="body">24 mahalle sınırından konumun mahallesi kendiliğinden bulunur.</p></div>
+<div class="card"><h3>Yoğunluk katmanı</h3><p class="body">Çok, orta ve az yoğun bölgeler haritada istenince açılır.</p></div>
+<div class="card"><h3>Gerçek hizmet alanı</h3><p class="body">Kaba bir dikdörtgen yerine mahalle sınırları kullanılır.</p></div>
+</div>
+</div>
+<div class="phone float"><img src="img/teslim.jpg" alt="Yoğunluk katmanı açık teslim haritası" style="width:340px;height:736px"></div>
+</div>
+<aside>Netcad biçimindeki harita çözümlenip uygulamaya aktarıldı. Mahalle sınırları, yoğunluk sınıfları ve 2025 aylık tablosu doğrudan bu çalışmadan geliyor. Orijinal dosya proje deposunda kaynağıyla birlikte saklanıyor.</aside>
+</section>
+
+<section id="mahalle" data-transition="fade">
+<div class="cols">
+<div class="phones">
+<div class="phone rise"><img src="img/mahalleler.jpg" alt="Mahalle sıralaması ekranı" style="width:300px;height:649px"></div>
+<div class="phone rise d2"><img src="img/etki.jpg" alt="Etki kartı ve mevsimsel kampanya ekranı" style="width:300px;height:649px"></div>
+</div>
+<div class="col">
+<p class="eyebrow rise">TOPLULUK</p>
+<h2 class="rise d1">Birlikte kazanmak</h2>
+<div class="stack rise d2" style="gap:20px">
+<div class="card"><h3>Mahalle sıralaması</h3><p class="body">Mahalleler toplanan litreye ya da km² başına litreye göre sıralanır; kendi mahallen öne çıkar.</p></div>
+<div class="card"><h3>Etki kartı</h3><p class="body">Toplam litren, mahallenin son 30 günü ve bu toplamdaki payın tek bakışta görünür.</p></div>
+<div class="card"><h3>Küçük bir teşekkür: +1</h3><p class="body">Katılımı en düşük mahallelerden yapılan teslime bir puan eklenir.</p></div>
+</div>
+</div>
+</div>
+<aside>Amaç rekabetten çok görünürlük: herkes kendi mahallesinin nerede durduğunu görüyor. Katılımı düşük mahallelere verilen +1 bilerek küçük tutuldu.</aside>
+</section>
+
+<section id="kampanya" class="paper" data-transition="fade">
+<div class="stack" style="gap:40px">
+<div class="stack" style="gap:12px">
+<p class="eyebrow rise">MEVSİMSEL KAMPANYA</p>
+<h2 class="rise d1">Düşük aylarda puan ×1,5</h2>
+</div>
+<div class="bars grow d1">
+<div class="bar"><p class="v">750</p><div class="b" style="height:360px"></div><p class="m">Oca</p></div>
+<div class="bar"><p class="v">365</p><div class="b" style="height:175px"></div><p class="m">Şub</p></div>
+<div class="bar"><p class="v">665</p><div class="b" style="height:319px"></div><p class="m">Mar</p></div>
+<div class="bar"><p class="v">725</p><div class="b" style="height:348px"></div><p class="m">Nis</p></div>
+<div class="bar"><p class="v">585</p><div class="b" style="height:281px"></div><p class="m">May</p></div>
+<div class="bar"><p class="v">295</p><div class="b" style="height:142px"></div><p class="m">Haz</p></div>
+<div class="bar"><p class="v">445</p><div class="b" style="height:214px"></div><p class="m">Tem</p></div>
+<div class="bar"><p class="v">200</p><div class="b camp" style="height:96px"></div><p class="m">Ağu</p></div>
+<div class="bar"><p class="v">145</p><div class="b camp" style="height:70px"></div><p class="m">Eyl</p></div>
+<div class="bar"><p class="v">320</p><div class="b" style="height:154px"></div><p class="m">Eki</p></div>
+<div class="bar"><p class="v">228</p><div class="b camp" style="height:109px"></div><p class="m">Kas</p></div>
+<div class="bar"><p class="v">190</p><div class="b camp" style="height:91px"></div><p class="m">Ara</p></div>
+</div>
+<p class="body rise d3" style="width:1500px">2025’te aylık toplama (kg). Turuncu sütunlar kampanya ayları: Ağustos, Eylül, Kasım ve Aralık, ortalamanın (409 kg) %60’ının altında kaldı. Bu aylarda teslim puanı 1,5 katına çıkar.</p>
+</div>
+<aside>Kampanya aylarını ve çarpanı yönetici değiştirebilir. Etkisi, kampanya ayındaki toplamın 2025’teki aynı ayla karşılaştırılmasıyla ölçülür.</aside>
+</section>
+
+<section id="yonetim" data-transition="fade">
+<div class="cols">
+<div class="col">
+<p class="eyebrow rise">YÖNETİM</p>
+<h2 class="rise d1">Planlama paneli</h2>
+<div class="stack rise d2" style="gap:20px">
+<div class="card"><h3>Yerleşim önerisi</h3><p class="body">400 m içinde konteyneri olmayan, talebi yüksek mahalleler sıralanır. Örnek veride tek yeni konteyner kapsamayı %9’dan %32’ye çıkarıyor.</p></div>
+<div class="card"><h3>Boşaltma planı</h3><p class="body">Yoğunluk ve aylık veriyle her konteynerin kaç günde dolacağı tahmin edilir.</p></div>
+<div class="card"><h3>Toplama rotası</h3><p class="body">Dolmak üzere olan konteynerler için tek bir araç rotası çıkar.</p></div>
+</div>
+</div>
+<div class="phones">
+<div class="phone float"><img src="img/admin-harita.jpg" alt="Yönetici haritasında yerleşim önerileri" style="width:300px;height:649px"></div>
+<div class="phone float d2"><img src="img/plan.jpg" alt="Konteyner boşaltma planı ekranı" style="width:300px;height:649px"></div>
+</div>
+</div>
+<aside>Kapsama oranı, mahalle talebinin yüzde kaçının 400 metre (yaklaşık beş dakika yürüyüş) içinde bir konteynere sahip olduğunu gösteriyor. Rakamlar uygulamadaki üç demo konteynerle hesaplandı.</aside>
+</section>
+
+<section id="kural" class="paper" data-transition="fade">
+<div class="stack" style="gap:48px">
+<div class="stack" style="gap:12px">
+<p class="eyebrow rise">PUAN KURALLARI</p>
+<h2 class="rise d1">Adil ve şeffaf puan</h2>
+</div>
+<div style="display:flex;gap:80px;align-items:flex-start">
+<table class="rules rise d2">
+<tr><th style="width:72%">Durum</th><th style="text-align:right">Puan</th></tr>
+<tr><td>Her litre teslim</td><td style="text-align:right">10</td></tr>
+<tr><td>Kampanya ayında teslim</td><td style="text-align:right">×1,5</td></tr>
+<tr><td>Katılımı düşük mahalleden teslim</td><td style="text-align:right">+1</td></tr>
+<tr><td>Yönetici “yağ” onayı</td><td style="text-align:right">+5</td></tr>
+<tr><td>Yağ dışı sıvı</td><td style="text-align:right">iade ve −200</td></tr>
+</table>
+<div class="card rise d3" style="width:460px"><h3>Hileye kapalı</h3><p class="body">Teslim ve puan tek işlemde yazılır. Aynı teslim iki kez puan üretmez, yönetici kararı tek seferliktir.</p></div>
+</div>
+</div>
+<aside>Yağ dışı bir sıvı tespit edilirse o teslimden gelen bütün puan geri alınır ve ayrıca ceza uygulanır. Bonus ve ceza değerleri yönetici ayarlarından değiştirilebilir; geçmiş kararlar değişmez.</aside>
+</section>
+
+<section id="kapanis" class="night">
+<svg class="silk" viewBox="0 0 1920 1080" width="1920" height="1080" aria-label="Koyu zeminde mavi ipek şeritler">
+<defs>
+<linearGradient id="kA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1D2742"/><stop offset="0.55" stop-color="#2C5CCF"/><stop offset="1" stop-color="#A8C5F5"/></linearGradient>
+<linearGradient id="kB" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3F6CD8" stop-opacity="0.9"/><stop offset="1" stop-color="#DCE9FD" stop-opacity="0.85"/></linearGradient>
+</defs>
+<rect width="1920" height="1080" fill="#1D2742"/>
+<path d="M-100 900 C 240 650, 720 1150, 1250 760 S 1820 300, 2020 470 L 2020 640 C 1820 520, 1580 940, 1200 940 S 290 900, -100 1060 Z" fill="url(#kA)" opacity="0.9"/>
+<path d="M700 1180 C 900 800, 1200 700, 1450 520 S 1850 180, 2020 120 L 2020 300 C 1850 380, 1650 640, 1500 760 S 1100 1000, 950 1180 Z" fill="url(#kB)" opacity="0.8"/>
+<path d="M700 1180 C 900 800, 1200 700, 1450 520 S 1850 180, 2020 120" fill="none" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="3"/>
+</svg>
+<div class="stack" style="gap:36px;width:1100px">
+<p class="eyebrow rise">DENEYİN</p>
+<h2 class="rise d1" style="font-size:120px;letter-spacing:-4px">Android beta yayında</h2>
+<p class="lead rise d2">Uygulamayı indirip deneyin, geri bildiriminizi GitHub üzerinden paylaşın.</p>
+<p class="small rise d3"><a href="https://github.com/minitheguitarist/aytos">github.com/minitheguitarist/aytos</a></p>
+</div>
+<aside>Beta sürüm Android 7.0 ve üzerinde çalışıyor. Sorun bildirirken telefon modeli, Android sürümü ve hatayı tekrarlama adımlarını yazmanız yeterli.</aside>
+</section>
+
+</div>
+<div id="notes"></div>
+<div id="hud"><button id="prev" aria-label="Önceki slayt">←</button><span id="count"></span><button id="next" aria-label="Sonraki slayt">→</button><button id="nbtn">Notlar</button><button id="pbtn">PDF</button></div>
+<script>
+const stage = document.getElementById('stage');
+const slides = [...stage.children];
+let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1)) || 1) - 1));
+function fit() {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `scale(${k}) translate(-50%, -50%)`;
+}
+function show(n) {
+  i = (n + slides.length) % slides.length;
+  slides.forEach((s, j) => s.classList.toggle('on', j === i));
+  // Giriş animasyonlarını yeniden oynat
+  const s = slides[i]; const c = s.cloneNode(true); s.replaceWith(c); slides[i] = c;
+  document.getElementById('count').textContent = `${i + 1} / ${slides.length}`;
+  document.getElementById('notes').textContent = c.querySelector('aside')?.textContent || '';
+  history.replaceState(null, '', '#' + (i + 1));
+}
+addEventListener('resize', fit);
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) show(i + 1);
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) show(i - 1);
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(slides.length - 1);
+  else if (e.key.toLowerCase() === 'n') document.getElementById('notes').classList.toggle('on');
+  else if (e.key.toLowerCase() === 'f') document.documentElement.requestFullscreen?.();
+});
+stage.addEventListener('click', e => { if (!e.target.closest('a')) show(e.clientX > innerWidth / 2 ? i + 1 : i - 1); });
+document.getElementById('prev').onclick = () => show(i - 1);
+document.getElementById('next').onclick = () => show(i + 1);
+document.getElementById('nbtn').onclick = () => document.getElementById('notes').classList.toggle('on');
+document.getElementById('pbtn').onclick = () => print();
+fit(); show(i);
+</script>
+</body>
+</html>

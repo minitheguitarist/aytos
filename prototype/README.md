@@ -8,6 +8,8 @@ tarayıcıda denemek içindir. Gerçek uygulamanın kodu değişmedi.
 | [mevcut.html](mevcut.html) | Uygulamanın bugünkü (v0.1.0-beta.1) ekranlarının HTML çizimi |
 | [index.html](index.html) | Yeni arayüz ve harita verisiyle gelen özelliklerin çalışan prototipi |
 | [morning-bliss.html](morning-bliss.html) | Aynı prototipin Morning Bliss tema denemesi (ipek şeritler, cam yüzeyler; Buz ve Şafak paletleri) |
+| [logo/](logo/index.html) | 5 logo adayı ve karşılaştırma sayfası; seçilen 5 · “a” harfi ([tools/logos.py](tools/logos.py), [tools/app_icon.py](tools/app_icon.py)) |
+| [../docs/tanitim/](../docs/tanitim/index.html) | Tanıtım sunumu; [tools/build_deck.py](tools/build_deck.py) ile slaytlardan üretilir |
 | [tools/bliss.css](tools/bliss.css), [tools/build_bliss.py](tools/build_bliss.py) | Tema stili ve `index.html`'den `morning-bliss.html` üreten betik |
 | [data/yozgat-veri.js](data/yozgat-veri.js) | NCZ haritasından üretilmiş WGS84 veri paketi |
 | [tools/ncz_to_app.py](tools/ncz_to_app.py) | Veri paketini üreten betik |
