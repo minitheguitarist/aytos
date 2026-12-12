@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aytos · Yozgat atık yağ toplama</title>
+<meta name="description" content="aytos: Yozgat'ta atık kızartma yağını doğru konteynıra yönlendiren mobil uygulama. Prototip, tanıtım sunumu ve Android beta.">
+<link rel="icon" href="prototype/logo/5-a-harfi.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+  :root { --ink:#1D2742; --ink2:#5A6684; --a1:#4A76DC; --grad:linear-gradient(125deg,#3F6CD8,#6F99EC 50%,#9FC2F5); --oil:linear-gradient(110deg,#FFD7A8,#F9B5A7 55%,#C9B6F6); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 "Manrope", system-ui, sans-serif; color: var(--ink); background: #EDF2FB; min-height: 100vh; overflow-x: hidden; }
+  .silk { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .silk svg { width: 100%; height: 100%; }
+  .silk .r1 { animation: d1 20s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  .silk .r2 { animation: d2 26s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  @keyframes d1 { to { transform: translate(3%, 2%) rotate(3deg); } }
+  @keyframes d2 { to { transform: translate(-3%, -2%) scale(1.05); } }
+  main { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 72px 24px 56px; }
+  .hero { display: flex; align-items: center; gap: 28px; margin-bottom: 40px; }
+  .hero img { width: 112px; height: 112px; border-radius: 30px; box-shadow: 0 22px 44px -18px rgba(44,92,207,.55); animation: pop .9s cubic-bezier(.34,1.56,.64,1) both; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  h1 { font-size: clamp(44px, 7vw, 72px); line-height: 1; margin: 0 0 8px; letter-spacing: -.04em; }
+  .lead { font-size: 19px; color: var(--ink2); margin: 0; max-width: 620px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  a.card { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit; background: rgba(255,255,255,.82); border: 1px solid #fff; border-radius: 24px; padding: 22px; box-shadow: 0 16px 36px -20px rgba(60,70,140,.45); transition: transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .3s; }
+  a.card:hover, a.card:focus-visible { transform: translateY(-4px); box-shadow: 0 24px 44px -20px rgba(60,70,140,.55); outline: none; }
+  a.card .tag { align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: .06em; padding: 3px 10px; border-radius: 99px; background: #E4EDFC; color: var(--a1); }
+  a.card.primary { background: var(--grad); color: #fff; border-color: rgba(255,255,255,.4); }
+  a.card.primary .tag { background: rgba(255,255,255,.22); color: #fff; }
+  a.card.primary p { color: rgba(255,255,255,.9); }
+  a.card.oil { background: var(--oil); }
+  a.card.oil .tag { background: rgba(255,255,255,.5); color: #6B3B1A; }
+  a.card.oil p { color: #6B3B1A; }
+  a.card h2 { margin: 4px 0 0; font-size: 21px; letter-spacing: -.02em; }
+  a.card p { margin: 0; color: var(--ink2); font-size: 14.5px; }
+  footer { margin-top: 36px; color: #7F8AA6; font-size: 13.5px; }
+  footer a { color: var(--a1); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="silk" aria-hidden="true">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6F9FF"/><stop offset=".5" stop-color="#A8C5F5"/><stop offset="1" stop-color="#4F7FE0"/></linearGradient>
+      <linearGradient id="b" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2C5CCF" stop-opacity=".75"/><stop offset="1" stop-color="#DCE9FD" stop-opacity=".9"/></linearGradient>
+    </defs>
+    <path class="r1" d="M-100 700 C 200 520, 560 900, 940 620 S 1360 300, 1560 420 L 1560 560 C 1360 470, 1180 800, 900 790 S 220 720, -100 880 Z" fill="url(#a)" opacity=".75"/>
+    <path class="r2" d="M500 980 C 700 700, 940 620, 1120 470 S 1400 180, 1560 120 L 1560 270 C 1400 330, 1230 540, 1120 640 S 820 860, 700 980 Z" fill="url(#b)" opacity=".7"/>
+    <path class="r1" d="M-100 700 C 200 520, 560 900, 940 620 S 1360 300, 1560 420" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.5"/>
+  </svg>
+</div>
+<main>
+  <div class="hero">
+    <img src="prototype/logo/5-a-harfi.svg" alt="aytos logosu">
+    <div>
+      <h1>aytos</h1>
+      <p class="lead">Yozgat’ta atık kızartma yağını doğru konteynıra yönlendiren mobil uygulama. Prototip, tanıtım sunumu ve Android test sürümü.</p>
+    </div>
+  </div>
+  <div class="grid">
+    <a class="card primary" href="prototype/morning-bliss.html">
+      <span class="tag">PROTOTİP</span>
+      <h2>Uygulamayı tarayıcıda dene</h2>
+      <p>Morning Bliss arayüzü: teslim akışı, mahalleler, etki kartı ve yönetici paneli. Veriler tarayıcıda tutulur.</p>
+    </a>
+    <a class="card" href="docs/tanitim/index.html">
+      <span class="tag">SUNUM</span>
+      <h2>Tanıtım sunumu</h2>
+      <p>9 slayt. Ok tuşlarıyla gezin, N ile notları aç, PDF olarak kaydet.</p>
+    </a>
+    <a class="card oil" href="https://github.com/minitheguitarist/aytos/releases">
+      <span class="tag">ANDROID</span>
+      <h2>Beta sürümü indir</h2>
+      <p>GitHub sürümlerinden APK’yı indirip Android 7.0 ve üzerine kurun.</p>
+    </a>
+    <a class="card" href="prototype/index.html">
+      <span class="tag">PROTOTİP</span>
+      <h2>Varsayılan prototip</h2>
+      <p>Aynı özellikler, yeşil ilk tasarımla. Yan panelden iş paketlerine atlanabilir.</p>
+    </a>
+    <a class="card" href="prototype/mevcut.html">
+      <span class="tag">EKRANLAR</span>
+      <h2>İlk sürümün ekranları</h2>
+      <p>v0.1.0-beta.1 arayüzünün 14 ekranlık çizimi ve gözlemler.</p>
+    </a>
+    <a class="card" href="prototype/logo/index.html">
+      <span class="tag">LOGO</span>
+      <h2>Logo adayları</h2>
+      <p>Beş aday ve seçilen “a” harfi; küçük boyut ve koyu zemin önizlemeleri.</p>
+    </a>
+  </div>
+  <footer>
+    Mahalle sınırları, yoğunluk sınıfları ve 2025 aylık toplama verisi: Sudenur Ceyhan, Yozgat Bozok Üniversitesi Şehir ve Bölge Planlama Bölümü.
+    Harita © OpenStreetMap katkıda bulunanlar · Kaynak kod: <a href="https://github.com/minitheguitarist/aytos">github.com/minitheguitarist/aytos</a>
+  </footer>
+</main>
+</body>
+</html>

@@ -9,6 +9,9 @@ türetilmiş veriler: [veri/ncz/](veri/ncz/README.md).
 
 ## Tanıtım ve tasarım dosyaları
 
+**Web sitesi:** https://minitheguitarist.github.io/aytos/ — prototip, sunum ve logolar
+(`.github/workflows/pages.yml` her push'ta yeniden yayımlar; giriş sayfası `docs/site/index.html`).
+
 | Ne | Nerede | Nasıl açılır |
 | --- | --- | --- |
 | Tanıtım sunumu (9 slayt) | [docs/tanitim/](docs/tanitim/) | `docs/tanitim/index.html` tarayıcıda; ← → gezinme, N notlar, PDF düğmesi |
